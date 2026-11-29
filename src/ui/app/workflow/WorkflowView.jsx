@@ -7,6 +7,8 @@ import { ApiError, workflowApi } from './api.js';
 import { MapCanvas } from './MapCanvas.jsx';
 import { addLane, addStep, gapsWithoutSteps, stats } from './model.js';
 import { Panel } from './Panel.jsx';
+import { Present } from './Present.jsx';
+import { slidesOf } from './present.js';
 
 export const OPEN_EVENT = 'studio:workflow-open';
 
@@ -20,7 +22,7 @@ function messageOf(error) {
   return error?.message ?? 'うまくいきませんでした';
 }
 
-function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, onAddStep, onFuture, onConfirm, onClose }) {
+function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, onAddStep, onFuture, onConfirm, onPresent, presentRef, onClose }) {
   const [demoOpen, setDemoOpen] = useState(false);
   const hasSteps = wf.current.steps.length > 0;
   const hearingEmpty = wf.hearing.points === 0;
@@ -72,6 +74,9 @@ function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, 
             ? <span className="wf-confirmed">確かめた</span>
             : <button type="button" className="wf-primary" onClick={onConfirm} disabled={Boolean(busy)}>この流れで合っている</button>
         )}
+        {hasSteps && (
+          <button type="button" ref={presentRef} onClick={onPresent} disabled={Boolean(busy) || wf.thinking || slidesOf(wf).length === 0} title="お客さんに、今とこれからの流れを大きく見せます。図は直せません">見せる</button>
+        )}
         <button type="button" onClick={onClose} aria-label="業務の流れ図を閉じる">閉じる</button>
       </div>
     </header>
@@ -114,6 +119,8 @@ export function WorkflowView() {
   const [selection, setSelection] = useState(null);
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState(null);
+  const [presenting, setPresenting] = useState(false);
+  const presentButton = useRef(null);
   const rev = useRef(0);
   const queue = useRef(Promise.resolve());
 
@@ -136,6 +143,7 @@ export function WorkflowView() {
       setProjectId(id);
       setOpen(true);
       setSelection(null);
+      setPresenting(false);
       setMessage(id ? null : '先に、試作品を選んでください。');
       if (id) reload(id);
     };
@@ -149,9 +157,17 @@ export function WorkflowView() {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
       if (event.key === 'Escape' && !typing) setOpen(false);
     };
+    // 見せている間の Esc は、見せる画面が受けて直す画面に戻す
+    if (presenting) return undefined;
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, presenting]);
+
+  const exitPresent = useCallback(() => {
+    setPresenting(false);
+    // 戻ったら「見せる」に焦点を戻す
+    requestAnimationFrame(() => presentButton.current?.focus());
+  }, []);
 
   // 直したものを置く。すぐ画面に出し、順に送る
   const persist = useCallback((patch) => {
@@ -181,6 +197,8 @@ export function WorkflowView() {
   }, [take]);
 
   if (!open) return null;
+  // 見せている間は、直す画面を出さない(直すボタンも欄も、画面に置かない)
+  if (presenting && wf) return <Present wf={wf} onExit={exitPresent} />;
   const future = tab === 'future';
   const map = wf ? (future ? wf.future : wf.current) : null;
   const counts = map ? stats(map, future ? [] : wf.gaps) : null;
@@ -229,6 +247,11 @@ export function WorkflowView() {
               return next;
             })}
             onConfirm={() => run('confirm', () => workflowApi.confirm(projectId, rev.current))}
+            onPresent={() => {
+              setSelection(null);
+              setPresenting(true);
+            }}
+            presentRef={presentButton}
             onClose={() => setOpen(false)}
           />
           {message && <p className="wf-message" role="status">{message}</p>}
