@@ -84,6 +84,25 @@ test('観察用の親ページは、決まったパスに、API を呼べない 
   assert.match((await request(sp, { headers: { host } })).headers['content-security-policy'], /connect-src 'self'/);
 });
 
+test('画面の枠(React)は、束ねた 1 つの script として、Studio の CSP つきで出す', async (t) => {
+  const { sp, host } = await withStudio(t);
+  const page = await request(sp, { headers: { host } });
+  assert.match(page.body, /<script type="module" src="\/studio\.bundle\.js"><\/script>/);
+  const bundle = await request(sp, { pathname: '/studio.bundle.js', headers: { host } });
+  assert.equal(bundle.status, 200);
+  assert.equal(bundle.headers['content-type'], 'text/javascript; charset=utf-8');
+  // CSP は今の studioCsp のまま(script-src 'self'。inline と eval は使えない)
+  assert.equal(bundle.headers['content-security-policy'], page.headers['content-security-policy']);
+  assert.match(bundle.headers['content-security-policy'], /script-src 'self';/);
+  assert.equal(bundle.headers['x-content-type-options'], 'nosniff');
+  // React の枠が入っている(前からの /studio.js は index.html の別の script が読む)
+  assert.match(bundle.body, /studio-root/);
+  assert.match(page.body, /<script type="module" src="\/studio\.js"><\/script>/);
+  // 2 回目も同じもの
+  assert.equal((await request(sp, { pathname: '/studio.bundle.js', headers: { host } })).body, bundle.body);
+  assert.equal((await request(sp, { method: 'POST', pathname: '/studio.bundle.js', headers: { host } })).status, 404);
+});
+
 test('プレビューは表示中の版の静的ファイルだけを、CSP つきで返す', async (t) => {
   const { studio, sp, pp } = await withStudio(t);
   const buildId = studio.store.previewBuildId('sample-library');

@@ -6,6 +6,8 @@ import { defineConfig } from '@playwright/test';
 // 遅い機械や混んだ機械でも、上限で落ちて不具合と取り違えないため。件数が増えて実測が延びたら、合わせて広げる
 export default defineConfig({
   testDir: 'test/e2e',
+  // 画面の枠を前もって束ねてから回す。配るのと同じファイル(dist/ui/studio.bundle.js)で確かめるため
+  globalSetup: './test/e2e/global-setup.js',
   timeout: 30_000,
   globalTimeout: process.env.STUDIO_REAL === '1' ? 45 * 60_000 : 14 * 60_000,
   workers: 1,
