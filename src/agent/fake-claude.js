@@ -704,6 +704,89 @@ async function organizeCall(argv) {
   emit({ type: 'result', subtype: 'success', is_error: false, duration_ms: 5, total_cost_usd: 0, result: '', structured_output: output });
 }
 
+// 流れ図を描く AI の偽物(src/server/workflow-map-ai.js)。--json-schema に lanes がある起動で動く。
+// 要点の中の語で、帯(役)、道具、困りごと、穴の埋め方の案を決める。題材に依存させない(採用、配達、相談のどれでも描ける)
+const WORKFLOW_ROLES = [
+  [/応募者|候補者|お客さん|利用者|申込者/, 'external'],
+  [/面接官|現場|部署|チーム|部門/, 'team'],
+  [/部長|役員|社長|上長/, 'person'],
+  [/人事|採用担当|担当者|担当|事務|受付/, 'person'],
+];
+const WORKFLOW_TOOLS = [[/kintone/i, 'kintone'], [/excel|エクセル|表計算/i, 'Excel'], [/slack/i, 'Slack'], [/メール|mail/i, 'メール'], [/カレンダー|日程/, 'カレンダー'], [/紙|印刷/, '紙'], [/電話/, '電話']];
+const WORKFLOW_LINKS = { メール: 'email', Slack: 'chat', Excel: 'file', 紙: 'file', 電話: 'meeting' };
+// 上から順に見る。待つ所を、読んで書く所より先に見る(「まとめを送って返事を待つ」は待つ所)
+const WORKFLOW_GAPS = [
+  [/写し|写す|転記|コピー|貼り|入れ直/, 'connect', '同じ中身を別の道具に手で写しているので、道具をつなげば写さずに済む'],
+  [/忘れ|遅れ|待つ|待た|抜け/, 'connect', '知らせが届かずに待つ所なので、道具をつないで自動で知らせる'],
+  [/探す|一覧で探|どこにいる|見つから/, 'app', '探す仕事なので、1 つの画面にまとめると探さずに済む'],
+  [/まとめ|要約|下書き|書く|読む/, 'agent', '読んで書く仕事なので、AI エージェントが下書きし、人が確かめる形にできる'],
+];
+
+// 文の中の「役 + が/は」(する人)。2 人いれば、2 人目の前で文を分ける(「面接官が決めたら、採用担当が送る」は 2 つの段)
+function actorsOf(text) {
+  const found = [];
+  for (const [words, kind] of WORKFLOW_ROLES) {
+    const pattern = new RegExp(`(${words.source})(が|は)`, 'g');
+    for (const match of text.matchAll(pattern)) found.push({ at: match.index, name: match[1], kind });
+  }
+  return found.sort((a, b) => a.at - b.at).filter((actor, index, list) => index === 0 || actor.at !== list[index - 1].at);
+}
+
+function isWorkflowCall(argv) {
+  const schema = argv.find((arg) => arg.startsWith('--json-schema='));
+  return Boolean(schema) && /"lanes"/.test(schema);
+}
+
+async function workflowCall(argv) {
+  const missing = ['-p', '--restricted', '--safe-mode', '--strict-mcp-config', '--no-session-persistence'].filter((flag) => !argv.includes(flag));
+  if (missing.length > 0 || argv[argv.indexOf('--tools') + 1] !== '' || argv[argv.indexOf('--output-format') + 1] !== 'json') {
+    process.stderr.write(`偽接続: 流れ図を描く AI の引数が足りません: ${missing.join(' ')}\n`);
+    process.exitCode = 3;
+    return;
+  }
+  const input = await readStdin();
+  const points = [...input.matchAll(/^\[要点 (\d+)\] (.*)$/gm)].map((match) => ({ n: Number(match[1]), text: match[2] }));
+  const lanes = [];
+  const laneFor = (name, kind) => {
+    let lane = lanes.find((entry) => entry.name === name);
+    if (!lane) {
+      lane = { key: `lane${lanes.length + 1}`, name, kind };
+      lanes.push(lane);
+    }
+    return lane.key;
+  };
+  const steps = [];
+  const gaps = [];
+  let lane = null;
+  const addStep = (text, n, laneKey) => {
+    const tool = WORKFLOW_TOOLS.find(([words]) => words.test(text))?.[1] ?? '';
+    const minutes = Number(/(\d+)\s*分/.exec(text)?.[1] ?? 0);
+    const gap = WORKFLOW_GAPS.find(([words]) => words.test(text));
+    const key = `step${steps.length + 1}`;
+    steps.push({ key, lane: laneKey, title: text.slice(0, 60), tool, input: '', output: '', frequency: /毎日|毎朝/.test(text) ? '毎日' : /毎週/.test(text) ? '毎週' : '', minutes, pain: gap ? text.slice(0, 120) : '', sources: [n] });
+    if (gap) gaps.push({ step: key, problem: text.slice(0, 120), suggested: gap[1], reason: gap[2], sources: [n] });
+  };
+  for (const { n, text } of points) {
+    const actors = actorsOf(text);
+    if (actors.length === 0) {
+      lane = lane ?? laneFor('担当者', 'person');
+      addStep(text, n, lane);
+      continue;
+    }
+    // 1 人目より前の言葉は、1 人目の段に入れる
+    actors.forEach((actor, index) => {
+      const from = index === 0 ? 0 : actor.at;
+      const to = actors[index + 1]?.at ?? text.length;
+      const part = text.slice(from, to).replace(/^[、,\s]+|[、,\s]+$/g, '');
+      lane = laneFor(actor.name, actor.kind);
+      if (part) addStep(part, n, lane);
+    });
+  }
+  if (steps.length > 0) steps.push({ key: `step${steps.length + 1}`, lane: steps[steps.length - 1].lane, title: '結果を記録して終える', tool: '', input: '', output: '', frequency: '', minutes: 0, pain: '', sources: [] });
+  const links = steps.slice(1).map((step, index) => ({ from: steps[index].key, to: step.key, kind: WORKFLOW_LINKS[step.tool] ?? 'manual', note: '' }));
+  emit({ type: 'result', subtype: 'success', is_error: false, duration_ms: 5, total_cost_usd: 0, result: '', structured_output: { lanes, steps, links, gaps } });
+}
+
 // 案を出す AI の偽物(src/server/design-ai.js)。--json-schema に screens がある起動で動く。
 // 聞き出す AI と同じ守りの引数を確かめ、決まった案を返す。おすすめは簡単な方(固定の流れ)
 function isDesignCall(argv) {
@@ -865,6 +948,7 @@ async function main() {
   const argv = process.argv.slice(2);
   if (isIntentCall(argv)) return intentCall(argv);
   if (isOrganizeCall(argv)) return organizeCall(argv);
+  if (isWorkflowCall(argv)) return workflowCall(argv);
   if (isDesignCall(argv)) return designCall(argv);
   const problems = await checkArgs(argv);
   const request = (await readStdin()).trim();
