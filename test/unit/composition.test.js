@@ -8,6 +8,7 @@ import { BuildRequests } from '../../src/server/build-requests.js';
 import { parseAiDefinition } from '../../src/server/product-ai/definition.js';
 import { AiSessions } from '../../src/server/product-ai/session.js';
 import { describeSimulationChanges, referencedFiles, weakenedAiRules } from '../../src/server/sim/changes.js';
+import { SIM_LIMITS, show, tooDeep } from '../../src/server/sim/check.js';
 import { compositionB } from '../../src/server/sim/composition.js';
 
 // 構成のデータの形と検査、構成 B の読み替え(docs/design/agent-simulation.md の 2 節、7.3 の sim-1)。
@@ -458,6 +459,17 @@ test('app/ の外の harness の設定は、受け渡す値の確かめでも読
 
 const deep = (depth) => `${'['.repeat(depth)}1${']'.repeat(depth)}`;
 
+// JSON.stringify が深い値で投げるかは Node の版で違う(22 は投げ、26 は投げない)。上限は自分で数え、どの版でも同じにする
+test('入れ子の深さは上限の段まで受け付け、それより深いものは読めない値にする', () => {
+  const nested = (depth) => JSON.parse(deep(depth));
+  assert.equal(tooDeep(nested(SIM_LIMITS.maxDepth)), false);
+  assert.equal(tooDeep(nested(SIM_LIMITS.maxDepth + 1)), true);
+  assert.equal(tooDeep({ a: [{ b: 1 }] }, 3), false);
+  assert.equal(tooDeep({ a: [{ b: {} }] }, 3), true);
+  assert.equal(show(nested(100_000)), '(読めない値)');
+  assert.equal(show('main'), '"main"');
+});
+
 // 形のおかしな値でも、ビルドの途中の問題(例外)でなく、契約の誤りとして返す
 const ODD = [
   ['harness の ai が数', (f) => edit(f, 'compositions/c.json', (c) => { c.participants[1].ai = 5; }), /participants\[1\]\.ai: app\/ からの相対パスを/],
@@ -467,7 +479,7 @@ const ODD = [
   ['fixed の value の入れ子が深すぎる', (f) => {
     const tools = edit(f, 'tools.json', (c) => { c.tools[2].do = { op: 'fixed', value: 'DEEP' }; })['tools.json'];
     return { ...f, 'tools.json': JSON.stringify(tools).replace('"DEEP"', deep(100_000)) };
-  }, /tools\[2\]\.do\.value: (入れ子が深すぎます|大きすぎます)/],
+  }, /tools\[2\]\.do\.value: 入れ子が深すぎます/],
   ['driver に深い入れ子', (f) => ({ ...f, 'composition.json': JSON.stringify({ ...COMPOSITION_A, driver: 'DEEP' }).replace('"DEEP"', deep(100_000)) }),
     /^driver: \(読めない値\) は使えない名前です/],
 ];
