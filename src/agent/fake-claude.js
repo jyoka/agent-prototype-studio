@@ -845,7 +845,8 @@ async function designCall(argv) {
 }
 
 // データの段の案(K2)。整理の板のデータの欄([data i1] の行)のうち、最初の 1 つだけを元に書く。
-// 残りの欄は Studio が「聞いたことのメモ」に足す(全部が載ることを、画面で確かめられるように)
+// 残りの欄は Studio が「聞いたことのメモ」に足す(全部が載ることを、画面で確かめられるように)。
+// 1 つ目の案は形 2 の語(必ず入る、重ならない、選ぶもの、英語の名前、つながりの種類)を書き、2 つ目は形 1 の形のまま(前の返事も読めることを確かめる)
 function fakeDataOptions(input) {
   const board = /<整理の板>\n?([\s\S]*?)\n?<\/整理の板>/.exec(input)?.[1] ?? '';
   const first = /^\[data (i\d+)\]/m.exec(board)?.[1];
@@ -858,16 +859,16 @@ function fakeDataOptions(input) {
         detail: 'お店の情報と、受けた問い合わせを別に覚えます。',
         reason: '1 つのお店に、いくつもの問い合わせがつながります。同じお店の情報を何度も書かずに済みます。',
         entities: [
-          { name: 'お店', about: '商店街の架空のお店です。', writer: '人が前もって書く', sources: [], fields: [
-            { name: 'お店の名前', kind: 'text', examples: ['みほん青果', 'ためし書店', 'かくう茶房'], sources: [] },
-            { name: '閉店の時刻', kind: 'text', examples: ['19 時', '20 時', '18 時'], sources: [] },
+          { name: 'お店', about: '商店街の架空のお店です。', writer: '人が前もって書く', sources: [], physical: 'shops', unique: [], fields: [
+            { name: 'お店の名前', kind: 'text', examples: ['みほん青果', 'ためし書店', 'かくう茶房'], sources: [], required: true, unique: true, choices: [], physical: 'shop_name' },
+            { name: '閉店の時刻', kind: 'text', examples: ['19 時', '20 時', '18 時'], sources: [], required: null, unique: false, choices: [], physical: 'closing_time' },
           ] },
-          { name: '問い合わせ', about: '閉店後に受けた問い合わせです。', writer: 'AI が会話の中で書く', sources: [], fields: [
-            { name: '受けた日', kind: 'date', examples: [], sources: [] },
-            { name: '問い合わせの中身', kind: 'text', examples: ['明日は何時まで開いていますか', '駐輪場はありますか'], sources },
+          { name: '問い合わせ', about: '閉店後に受けた問い合わせです。', writer: 'AI が会話の中で書く', sources: [], physical: 'inquiries', unique: [], fields: [
+            { name: '受けた日', kind: 'date', examples: [], sources: [], required: true, unique: false, choices: [], physical: 'received_on' },
+            { name: '問い合わせの中身', kind: 'text', examples: ['明日は何時まで開いていますか', '駐輪場はありますか'], sources, required: true, unique: null, choices: [], physical: 'body' },
           ] },
         ],
-        links: [{ from: 'お店', to: '問い合わせ', label: '受ける' }],
+        links: [{ from: 'お店', to: '問い合わせ', label: '受ける', kind: 'one-to-many' }],
       },
       {
         title: '問い合わせだけを覚える',
