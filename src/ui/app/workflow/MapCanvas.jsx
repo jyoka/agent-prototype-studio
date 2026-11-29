@@ -3,7 +3,7 @@
 // 外から来た文字(段の名前など)は、React の {} で文字として出す
 import { useEffect, useMemo, useState } from 'react';
 import { applyNodeChanges, Background, Controls, Handle, MarkerType, Position, ReactFlow, useReactFlow, useStore } from '@xyflow/react';
-import { CHANGES, FILLS, LANE_H, LANE_KINDS, LINK_KINDS, addLink, mapWidth, laneY, moveStep, NODE_W, placeAt, removeLinks, removeSteps, stepPosition } from './model.js';
+import { CHANGES, COL_W, FILLS, LABEL_W, LANE_H, LANE_KINDS, LINK_KINDS, addLink, lastCol, mapWidth, laneY, moveStep, NODE_W, placeAt, removeLinks, removeSteps, stepPosition } from './model.js';
 
 function LaneNode({ data }) {
   return (
@@ -57,8 +57,9 @@ function FitOnResize() {
   return null;
 }
 
-function toNodes(map, gaps, { future, selection, emphasis, approvals, present }) {
-  const width = Math.max(mapWidth(map), 900);
+// tight は、帯をいちばん右の段のすぐ後で終える(右の空きを作らない)。紙に刷るとき、図を大きく入れるため
+function toNodes(map, gaps, { future, selection, emphasis, approvals, present, tight }) {
+  const width = tight ? Math.max(LABEL_W + lastCol(map) * COL_W + NODE_W + 24, 600) : Math.max(mapWidth(map), 900);
   const laneIndex = new Map(map.lanes.map((lane, index) => [lane.id, index]));
   const gapOf = new Map((gaps ?? []).map((gap) => [gap.step, gap]));
   const lanes = map.lanes.map((lane, index) => ({
@@ -99,9 +100,10 @@ function toEdges(map, selection) {
 const NO_APPROVALS = new Set();
 
 // readOnly は並べて見るときと、見せるとき。動かせず、つなげず、消せない。
-// 見せるとき(present)は、emphasis の段だけを目立たせ、ほかを薄く出す。approvals は人が承認する段の id
-export function MapCanvas({ map, gaps, future = false, readOnly = false, present = false, emphasis = null, approvals = NO_APPROVALS, selection = null, onSelect = () => {}, onChange = () => {}, ariaLabel }) {
-  const built = useMemo(() => toNodes(map, gaps, { future, selection, emphasis, approvals, present }), [map, gaps, future, selection, emphasis, approvals, present]);
+// 見せるとき(present)は、emphasis の段だけを目立たせ、ほかを薄く出す。approvals は人が承認する段の id。
+// tight はまとめを書き出すとき(帯の右の空きを作らない)
+export function MapCanvas({ map, gaps, future = false, readOnly = false, present = false, tight = false, emphasis = null, approvals = NO_APPROVALS, selection = null, onSelect = () => {}, onChange = () => {}, ariaLabel }) {
+  const built = useMemo(() => toNodes(map, gaps, { future, selection, emphasis, approvals, present, tight }), [map, gaps, future, selection, emphasis, approvals, present, tight]);
   const [nodes, setNodes] = useState(built);
   // 図が変わったら絵を置き直す(動かしている途中の位置は、離したときに図へ入る)
   useEffect(() => setNodes(built), [built]);

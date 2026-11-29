@@ -9,6 +9,7 @@ import { addLane, addStep, gapsWithoutSteps, stats } from './model.js';
 import { Panel } from './Panel.jsx';
 import { Present } from './Present.jsx';
 import { slidesOf } from './present.js';
+import { Summary } from './Summary.jsx';
 
 export const OPEN_EVENT = 'studio:workflow-open';
 
@@ -22,7 +23,7 @@ function messageOf(error) {
   return error?.message ?? 'うまくいきませんでした';
 }
 
-function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, onAddStep, onFuture, onConfirm, onPresent, presentRef, onClose }) {
+function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, onAddStep, onFuture, onConfirm, onPresent, presentRef, onSummary, summaryRef, onClose }) {
   const [demoOpen, setDemoOpen] = useState(false);
   const hasSteps = wf.current.steps.length > 0;
   const hearingEmpty = wf.hearing.points === 0;
@@ -77,6 +78,9 @@ function Toolbar({ tab, setTab, wf, busy, onDraft, onCancel, onDemo, onAddLane, 
         {hasSteps && (
           <button type="button" ref={presentRef} onClick={onPresent} disabled={Boolean(busy) || wf.thinking || slidesOf(wf).length === 0} title="お客さんに、今とこれからの流れを大きく見せます。図は直せません">見せる</button>
         )}
+        {hasSteps && (
+          <button type="button" ref={summaryRef} onClick={onSummary} disabled={Boolean(busy) || wf.thinking} title="会の後にお客さんへ渡すまとめを、印刷して PDF にするか、Markdown で保存します">まとめを書き出す</button>
+        )}
         <button type="button" onClick={onClose} aria-label="業務の流れ図を閉じる">閉じる</button>
       </div>
     </header>
@@ -121,6 +125,9 @@ export function WorkflowView() {
   const [message, setMessage] = useState(null);
   const [presenting, setPresenting] = useState(false);
   const presentButton = useRef(null);
+  // まとめを書き出す画面。開いている間は、整理の板(なければ null)を持つ
+  const [summary, setSummary] = useState(null);
+  const summaryButton = useRef(null);
   const rev = useRef(0);
   const queue = useRef(Promise.resolve());
 
@@ -144,6 +151,7 @@ export function WorkflowView() {
       setOpen(true);
       setSelection(null);
       setPresenting(false);
+      setSummary(null);
       setMessage(id ? null : '先に、試作品を選んでください。');
       if (id) reload(id);
     };
@@ -157,17 +165,36 @@ export function WorkflowView() {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
       if (event.key === 'Escape' && !typing) setOpen(false);
     };
-    // 見せている間の Esc は、見せる画面が受けて直す画面に戻す
-    if (presenting) return undefined;
+    // 見せている間と、まとめの画面の Esc は、その画面が受けて直す画面に戻す
+    if (presenting || summary) return undefined;
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, presenting]);
+  }, [open, presenting, summary]);
 
   const exitPresent = useCallback(() => {
     setPresenting(false);
     // 戻ったら「見せる」に焦点を戻す
     requestAnimationFrame(() => presentButton.current?.focus());
   }, []);
+
+  const exitSummary = useCallback(() => {
+    setSummary(null);
+    requestAnimationFrame(() => summaryButton.current?.focus());
+  }, []);
+
+  const openSummary = useCallback(async () => {
+    setBusy('summary');
+    setMessage(null);
+    try {
+      await queue.current;
+      // 整理の板を読めなくても、流れ図だけでまとめを出す
+      const board = await workflowApi.organize(projectId).catch(() => null);
+      setSelection(null);
+      setSummary({ board });
+    } finally {
+      setBusy(null);
+    }
+  }, [projectId]);
 
   // 直したものを置く。すぐ画面に出し、順に送る
   const persist = useCallback((patch) => {
@@ -199,6 +226,8 @@ export function WorkflowView() {
   if (!open) return null;
   // 見せている間は、直す画面を出さない(直すボタンも欄も、画面に置かない)
   if (presenting && wf) return <Present wf={wf} onExit={exitPresent} />;
+  // まとめの画面は body の直下に出す(印刷のとき、まとめだけを出すため)。直す画面は出さない
+  if (summary && wf) return <Summary wf={wf} board={summary.board} onExit={exitSummary} />;
   const future = tab === 'future';
   const map = wf ? (future ? wf.future : wf.current) : null;
   const counts = map ? stats(map, future ? [] : wf.gaps) : null;
@@ -252,6 +281,8 @@ export function WorkflowView() {
               setPresenting(true);
             }}
             presentRef={presentButton}
+            onSummary={openSummary}
+            summaryRef={summaryButton}
             onClose={() => setOpen(false)}
           />
           {message && <p className="wf-message" role="status">{message}</p>}
