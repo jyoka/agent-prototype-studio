@@ -117,6 +117,10 @@ function main() {
     intentAnswer();
     return;
   }
+  if (/"lanes"/.test(option('--json-schema') ?? '')) {
+    workflowAnswer();
+    return;
+  }
   if (/"toAsk"/.test(option('--json-schema') ?? '')) {
     organizeAnswer();
     return;
@@ -299,6 +303,31 @@ function organizeAnswer() {
       }
     : { items: [], toAsk: [], recordPoints: [] };
   const output = broken ? { items: '形が壊れています' } : { items: [...items, ...records.items], toAsk: [...toAsk, ...records.toAsk], recordPoints: records.recordPoints, ...marks };
+  process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, duration_ms: 5, total_cost_usd: 0.0012, result: '', structured_output: output }));
+}
+
+// 流れ図を描く AI(src/server/workflow-map-ai.js。--json-schema に lanes がある)には、要点を順に 2 つの帯へ段として置き、
+// 元の要点のない段、ない帯の段、ない段を指すつなぎと穴、同じ key の段を混ぜて返す(Studio が捨てるかの確かめ)
+function workflowAnswer() {
+  if (stdin.includes('[流れ図が失敗]')) {
+    process.stderr.write('偽の CLI: 途中で止まりました\n');
+    process.exit(2);
+  }
+  if (stdin.includes('[流れ図が遅い]')) {
+    setInterval(() => {}, 1000);
+    return;
+  }
+  const retrying = stdin.includes('<前の出力の問題>');
+  const broken = stdin.includes('[流れ図が壊れる]') || (stdin.includes('[流れ図が一度壊れる]') && !retrying);
+  const points = [...section('要点').matchAll(/^\[要点 (\d+)\] (.*)$/gm)].map((match) => ({ n: Number(match[1]), text: match[2] }));
+  const lanes = [{ key: 'a', name: '採用担当', kind: 'person' }, { key: 'b', name: '応募者', kind: 'external' }, { key: 'x', name: '偽の帯', kind: 'unknown-kind' }];
+  const steps = points.map(({ n, text }, index) => ({ key: `p${n}`, lane: index % 2 === 0 ? 'a' : 'b', title: text.includes('[記録を返す]') ? '偽の 090-0000-0000 の段' : text, tool: index === 0 ? 'kintone' : '', input: '', output: '', frequency: '', minutes: index === 0 ? 15 : 0, pain: '', sources: [n] }));
+  steps.push({ key: 'guess', lane: 'a', title: '偽の話に出ていない段', tool: '', input: '', output: '', frequency: '', minutes: 0, pain: '', sources: [] });
+  steps.push({ key: 'guess', lane: 'a', title: '偽の同じ key の段', tool: '', input: '', output: '', frequency: '', minutes: 0, pain: '', sources: [] });
+  steps.push({ key: 'lost', lane: 'nowhere', title: '偽のない帯の段', tool: '', input: '', output: '', frequency: '', minutes: 0, pain: '', sources: [9999] });
+  const links = [...steps.slice(1).map((step, index) => ({ from: steps[index].key, to: step.key, kind: 'manual', note: '' })), { from: 'p1', to: 'missing', kind: 'email', note: '' }];
+  const gaps = [{ step: 'p1', problem: '偽の手で写す穴', suggested: 'connect', reason: '偽の理由', sources: [1] }, { step: 'missing', problem: '偽のない段の穴', suggested: 'agent', reason: '', sources: [] }];
+  const output = broken ? { lanes: '形が壊れています' } : { lanes, steps, links, gaps };
   process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, duration_ms: 5, total_cost_usd: 0.0012, result: '', structured_output: output }));
 }
 

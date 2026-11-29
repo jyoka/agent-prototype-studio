@@ -71,7 +71,7 @@ flowchart LR
 
 - **目的の聞き出しと設計の案内**: 思いつきを 1 文書くと、問いが 1 つずつ返り、目的の文書になります。続く設計の案内で、問題、使う人、場面、データ、エージェントの構成、画面の 6 つの段を、2〜3 の案から選びます。決まるのは自分がボタンを押したときだけです。案は出した日付つきの今日の推測です
 - **AI 構成の審査**: エージェントの構成、harness、データと RAG、技術の組の 4 つを読み、欄ごとに承認します。構成は固定の流れ、単一エージェント、マスターとサブから選び直せます。データの棚で AI が何をどう読むかを見せ、RAG が要るかを判定します。承認は AI 構成書に残り、承認の後に構成が変わると関門で止まります
-- **ヒアリングと会**: 打った要点を AI が 5 つの欄に振り分け、決める人が確かめます。会の始めの同意、1 時間の会の帯(7 つの帯と予定の分)、会の終わりの 7 つの成果物の書き出しもあります。本物のお客さんの会には、まだ使いません([実モデルで 3 回通した記録](docs/evidence/real-organize/README.md))
+- **ヒアリングと会、業務の流れ図**: 打った要点を AI が 5 つの欄に振り分け、決める人が確かめます。会の始めの同意、1 時間の会の帯(7 つの帯と予定の分)、会の終わりの 7 つの成果物の書き出しもあります。本物のお客さんの会には、まだ使いません([実モデルで 3 回通した記録](docs/evidence/real-organize/README.md))。上の帯の「業務の流れ図」では、整理の板の要点から、AI が今の業務の流れを人や部署ごとの帯の図に描き、人が直します。穴に印を付けて埋め方を選ぶと、これからの流れができ、並べて見せ、まとめを PDF か Markdown で書き出せます。架空のヒアリング 3 つで試せます([使い方](docs/usage.md#業務の流れ図聞き取りから今とこれからの流れへ))
 - **構成の模擬と守りの層**: 構成 A(相手の会社のエージェントがこちらのツールを呼ぶ)、B(自社の harness が回す)、C(受付から相談役と担当者へ引き継ぐ)を、同じ試作品で選んで話せます。ツールの守り、プロンプトの頼み、出口の確かめのどれが効いたかが記録に出ます
 - **場面の一覧と質の見直し**: `app/evals/` の場面を構成 × 前提 × 接続で回し、1 つの表で比べます([実機の例](docs/evidence/sim-compare/README.md))。段 6「測る」の右の 3 つのタブ(この 1 ターン、場面、比べる)で記録と結果を見られ、通らない場面の「ここから直す」で作る AI の欄に依頼が入ります。質の見直しの表は段 7 にあります。モックの数は形の確かめで、振る舞いの差は実モデルで測ります
 - **人に見せて、みんなで直す**: 試作品と確かめたい問いだけの画面で見せ、答えを版に残します。画面にコメントを付け、承認したコメントだけを作る AI が直します。1 台の PC でみんなで使う形です
@@ -101,7 +101,7 @@ npm run install:chromium   # 初回だけ。直した試作品を自動で確か
 npm start                  # 既定のブラウザで Studio が開く
 ```
 
-clone しないで、npm のパッケージとして入れることもできます。今は npm に公開していないので、受け取った tarball を入れます。データは `STUDIO_HOME`(既定は `~/PrototypeStudio`)に置き、入れたフォルダーには書きません([docs/usage.md の「パッケージから入れる」](docs/usage.md#パッケージから入れるclone-しない))。
+clone しないで、npm のパッケージとして入れることもできます。今は npm に公開していないので、受け取った tarball を入れます。データは `STUDIO_HOME`(既定は `~/PrototypeStudio`)に置き、入れたフォルダーには書きません([docs/usage.md の「パッケージから入れる」](docs/usage.md#パッケージから入れるclone-しない))。ターミナルを使わない、デスクトップアプリ(`npm run app`、配る版は `npm run app:build`)もあります([docs/desktop-app.md](docs/desktop-app.md))。
 
 ```sh
 npm install ./jyoka-prototype-studio-0.1.0.tgz   # 空のフォルダーで。公開した後は npm install @jyoka/prototype-studio
@@ -163,8 +163,8 @@ npm run evals -- sample-part-time --composition composition.json,compositions/b.
 | [usage.md](docs/usage.md) 使い方の全部 | [configuration.md](docs/configuration.md) 環境変数、`app/prototype.json`、`app/ai.json`、`app/composition.json`、データの置き場 | [architecture/hld.md](docs/architecture/hld.md) 部品とデータの流れ | [AGENTS.md](AGENTS.md) エージェント向けの入口 |
 | [claude-code.md](docs/claude-code.md) 実モデル(Claude Code)を使う | [troubleshooting.md](docs/troubleshooting.md) うまくいかないとき | [prd.md](docs/prd.md) 何を作るか | [CONTRIBUTING.md](CONTRIBUTING.md) 書き方、置き場所、テスト |
 | [handoff.md](docs/handoff.md) 引き継ぎの形(形式 4、仮) | [evidence/sim-a](docs/evidence/sim-a/README.md) 構成 A を実モデルで 1 回通した記録 | [design/agent-simulation.md](docs/design/agent-simulation.md) エージェントの構成を模擬して効果を見る基盤の設計(案) | |
-| | [evidence/sim-compare](docs/evidence/sim-compare/README.md) 場面の一覧を構成ごとに実モデルで回して比べた記録 | [ADR 0001](docs/adr/0001-local-runtime-and-isolation.md) ローカル実行と隔離の方式(仮採用) | |
-| | [evidence/](docs/evidence/) ほかの実機の記録 | [ADR 0003](docs/adr/0003-agent-simulation.md) エージェントの構成を模擬する基盤(案) | |
+| [desktop-app.md](docs/desktop-app.md) デスクトップアプリ | [evidence/sim-compare](docs/evidence/sim-compare/README.md) 場面の一覧を構成ごとに実モデルで回して比べた記録 | [ADR 0001](docs/adr/0001-local-runtime-and-isolation.md) ローカル実行と隔離の方式(仮採用) | |
+| | [evidence/](docs/evidence/) ほかの実機の記録 | [ADR 0003](docs/adr/0003-agent-simulation.md) エージェントの構成を模擬する基盤(案)、[ADR 0006](docs/adr/0006-tech-stack-for-running-workflows.md) 動き続けるワークフローの技術の作り(前半は採用) | |
 | | | [design/ui-ux-v2.md](docs/design/ui-ux-v2.md) 画面の作り直しの設計(設計。実装は別のカード) | [brand.md](docs/brand.md) 伝え方(1 文、名前、機能の文、見た目) |
 | | | [vision.md](docs/vision.md) 何のためにあるか、[design/ai-architecture-review.md](docs/design/ai-architecture-review.md) AI の作りを見せて人が承認する設計 | |
 

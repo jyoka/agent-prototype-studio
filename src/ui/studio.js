@@ -524,6 +524,8 @@ function render() {
     const latest = projects.filter(touchedAt).sort((a, b) => touchedAt(b).localeCompare(touchedAt(a)))[0];
     selectedId = latest?.id ?? projects.find((p) => p.id === 'sample-job-consult')?.id ?? projects[0]?.id ?? null;
   }
+  // 選んでいる試作品を、React の画面(業務の流れ図。src/ui/app/workflow/)に知らせる
+  document.body.dataset.workflowProject = selectedId ?? '';
   renderList();
   const project = selectedProject();
   renderIntentMark(project);

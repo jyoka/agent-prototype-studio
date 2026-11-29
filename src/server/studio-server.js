@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { STUDIO_ROOT } from './config.js';
+import { STUDIO_ROOT, bundledModuleDirs } from './config.js';
+import { existsSync } from 'node:fs';
 import { isAllowedHost, tokensEqual } from './security.js';
 import { AgentUnavailableError, RequestError, ReviewRequiredError } from './build-requests.js';
 import { CheckError } from './checks.js';
@@ -30,12 +31,15 @@ const MAX_GUIDES_BODY_BYTES = 8 * 1024 * 1024;
 const UI_DIR = path.join(STUDIO_ROOT, 'src', 'ui');
 // 束ねた画面の枠を出す印。前もって束ねたファイルか、メモリーで束ねたもの(ui-bundle.js)
 const UI_BUNDLE = Symbol('studio.bundle.js');
+// 業務の流れ図(src/ui/app/workflow/)が使う React Flow の見た目。node_modules の中のファイルをそのまま出す(CSP の style-src 'self' のまま)
+const XYFLOW_CSS = bundledModuleDirs().map((dir) => path.join(dir, '@xyflow', 'react', 'dist', 'base.css')).find((file) => existsSync(file)) ?? null;
 const UI_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   // 画面の枠(React。src/ui/app/ を esbuild で束ねたもの。ui-bundle.js)。index.html が読み、次に studio.js を読む
   '/studio.bundle.js': [UI_BUNDLE, 'text/javascript; charset=utf-8'],
   '/studio.js': ['studio.js', 'text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css', 'text/css; charset=utf-8'],
+  '/xyflow.css': [XYFLOW_CSS, 'text/css; charset=utf-8'],
   // 案内の部品(12 の状態と「これは何?」の言葉)。studio.js が読む
   '/guide.js': ['guide.js', 'text/javascript; charset=utf-8'],
   // 観察用の親ページ(src/observer/ が開く)
@@ -161,7 +165,7 @@ function projectView(project, previewPort, runs, checks, firstSteps, intents, or
 // quality は質の見直しの表(quality.js)。shows は人に見せる画面の問いと答え(show.js)。
 // comments は画面へのコメント、反応、承認、列、直した記録、元に戻す(comments.js)
 // hints は「その場で」の 1 行を覚えた回数(hints.js。ui-ux-v2.md の 5.1)
-export function createStudioHandler({ store, requests, checks, agent, aiSessions, versions, handoffs, closings, intents, organizes, designs, reviews, sceneRuns, quality, shows, comments, materials, meetings, timeline = { mark: async () => false, view: async () => ({}) }, token, ports, realAi, consent, firstSteps, hints = new Hints(), shares = null }) {
+export function createStudioHandler({ store, requests, checks, agent, aiSessions, versions, handoffs, closings, intents, organizes, workflows = null, designs, reviews, sceneRuns, quality, shows, comments, materials, meetings, timeline = { mark: async () => false, view: async () => ({}) }, token, ports, realAi, consent, firstSteps, hints = new Hints(), shares = null }) {
   const view = (project) => projectView(project, ports.preview, requests.summary(project.id), checks.summary(project.id), firstSteps, intents, organizes, designs, meetings, reviews, sceneRuns);
 
   // 作る欄の依頼。実行の様子を、1 行 1 つの JSON(NDJSON)で流す。
@@ -242,6 +246,9 @@ export function createStudioHandler({ store, requests, checks, agent, aiSessions
     // ヒアリングの整理。GET は今の板。「確かめた」の印は confirm でだけ付く
     const organizeMatch = /^\/api\/projects\/([a-z0-9-]{1,64})\/organize(?:\/([a-z-]+))?$/.exec(url.pathname);
     if (organizeMatch && (organizeMatch[2] ? req.method === 'POST' && Object.hasOwn(ORGANIZE_ACTIONS, organizeMatch[2]) : req.method === 'GET')) return handleOrganize(req, res, organizeMatch[1], organizeMatch[2]);
+    // 業務の流れ図(ADR-0006 の前半)。GET は今の図。描く(draft)、直した図を置く(save)、これからの図を作る(future)、確かめる(confirm)、止める(cancel)
+    const workflowMatch = /^\/api\/projects\/([a-z0-9-]{1,64})\/workflow(?:\/(draft|save|future|confirm|cancel))?$/.exec(url.pathname);
+    if (workflowMatch && workflows && (workflowMatch[2] ? req.method === 'POST' : req.method === 'GET')) return handleWorkflow(req, res, workflowMatch[1], workflowMatch[2]);
     // 設計の案内。GET は今の状態。「決めた」の印は decide でだけ付く
     const designMatch = /^\/api\/projects\/([a-z0-9-]{1,64})\/design(?:\/(start|choose|scenes|go|decide|skip|cancel))?$/.exec(url.pathname);
     if (designMatch && (designMatch[2] ? req.method === 'POST' : req.method === 'GET')) return handleDesign(req, res, designMatch[1], designMatch[2]);
@@ -416,6 +423,17 @@ export function createStudioHandler({ store, requests, checks, agent, aiSessions
       const organize = await organizes[ORGANIZE_ACTIONS[action]](id, body ?? {});
       await markOrganize(id);
       return sendJson(res, 200, { organize });
+    } catch (error) {
+      return sendIntentError(res, error);
+    }
+  }
+
+  async function handleWorkflow(req, res, id, action) {
+    try {
+      if (!action) return sendJson(res, 200, { workflow: await workflows.view(id) });
+      const body = await readJson(req);
+      if (action === 'cancel') return sendJson(res, 200, { cancelled: workflows.cancel(id) });
+      return sendJson(res, 200, { workflow: await workflows[action](id, body ?? {}) });
     } catch (error) {
       return sendIntentError(res, error);
     }
@@ -774,7 +792,7 @@ export function createStudioHandler({ store, requests, checks, agent, aiSessions
 }
 
 async function sendUiFile(req, res, uiFile, ports) {
-  if (!uiFile || req.method !== 'GET') {
+  if (!uiFile || !uiFile[0] || req.method !== 'GET') {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('見つかりません');
     return;
@@ -790,7 +808,8 @@ async function sendUiFile(req, res, uiFile, ports) {
       return;
     }
   }
-  const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.join(UI_DIR, uiFile[0]));
+  // 絶対パスは node_modules の中のファイル(XYFLOW_CSS)。ほかは src/ui/ の中
+  const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.isAbsolute(uiFile[0]) ? uiFile[0] : path.join(UI_DIR, uiFile[0]));
   res.writeHead(200, {
     'Content-Type': uiFile[1],
     'Content-Security-Policy': uiFile[2] === 'observe' ? observeCsp(ports.preview) : studioCsp(ports.preview),

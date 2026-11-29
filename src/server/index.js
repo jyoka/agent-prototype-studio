@@ -26,6 +26,8 @@ import { CHECKED_RUN, MeetingTimeline } from './timeline.js';
 import { ProjectOrganizes } from './organize.js';
 import { ProjectShares, ShareError } from './share.js';
 import { COLUMNS, createOrganizeAi, ORGANIZE_SYSTEM_PROMPT } from './organize-ai.js';
+import { ProjectWorkflows } from './workflow-map.js';
+import { createWorkflowMapAi } from './workflow-map-ai.js';
 import { createPreviewHandler } from './preview-server.js';
 import { CLAUDE_CODE_LIMITS, createClaudeCodeConnection } from './product-ai/claude-code.js';
 import { createMockConnection } from './product-ai/mock.js';
@@ -146,9 +148,10 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
     consent,
     sendsOutside,
     cost: () => describeCost({ env, auth: connection.auth, fixBudgetUsd: config.maxBudgetUsd, fixLaunches: MAX_FIX_ROUNDS + 1 }),
-    busy: (id) => comments.pumping.has(id) || comments.fixing.has(id) || intents.calling.has(id) || intents.locked.has(id) || organizes.calling.has(id) || designs.calling.has(id) || designs.locked.has(id) || aiSessions.busyFor(id) || sceneRuns.running.has(id),
+    busy: (id) => comments.pumping.has(id) || comments.fixing.has(id) || intents.calling.has(id) || intents.locked.has(id) || organizes.calling.has(id) || workflows.calling.has(id) || designs.calling.has(id) || designs.locked.has(id) || aiSessions.busyFor(id) || sceneRuns.running.has(id),
     forget: async (id) => {
       await organizes.forget(id);
+      await workflows.forget(id);
       intents.forget(id);
       designs.forget(id);
       reviews.forget(id);
@@ -272,6 +275,9 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
   // 板を書いたら、共有の場の写しを置き直す(共有していなければ何もしない)
   const organizes = new ProjectOrganizes({ home: config.home, store, ai: createOrganizeAi({ connection, env }), consent, aiMode: thinkingAiMode, talkGate, onWrite: (id) => shares?.changed(id), log });
   await organizes.load();
+  // 業務の流れ図(ADR-0006 の前半)。流れ図を描く AI は、整理する AI と同じ決め方の別の役。整理の板から今の図を描く
+  const workflows = new ProjectWorkflows({ home: config.home, store, ai: createWorkflowMapAi({ connection, env }), consent, aiMode: thinkingAiMode, talkGate, organizeOf: (id) => organizes.boards.get(id) ?? null, log });
+  await workflows.load();
   // 設計の案内。案を出す AI は聞き出す AI と同じ決め方の別の役(design-ai.js)。使えないときは、Studio の決まった案を出す
   const designs = new ProjectDesigns({
     home: config.home,
@@ -376,6 +382,7 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
       closings,
       intents,
       organizes,
+      workflows,
       designs,
       reviews,
       sceneRuns,
@@ -441,7 +448,7 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
     }
   } catch (error) {
     await Promise.all(servers.map((server) => new Promise((resolve) => server.close(() => resolve()))));
-    await Promise.all([aiSessions.close(), intents.close(), organizes.close(), designs.close(), sceneRuns.closeAll(), shares.close()]);
+    await Promise.all([aiSessions.close(), intents.close(), organizes.close(), workflows.close(), designs.close(), sceneRuns.closeAll(), shares.close()]);
     throw error;
   }
 
@@ -463,6 +470,7 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
     handoffs,
     intents,
     organizes,
+    workflows,
     designs,
     reviews,
     sceneRuns,
@@ -480,7 +488,7 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
     },
     async close() {
       // 作る AI と、人の「確かめる」と、応答を待っているプロダクト内 AI と聞き出す AI と整理する AI の Claude Code と、観察器のブラウザを止め、終わるまで待つ
-      await Promise.all([requests.closeAll(), checks.closeAll(), sceneRuns.closeAll(), aiSessions.close(), intents.close(), organizes.close(), designs.close(), observer.close(), shares.close()]);
+      await Promise.all([requests.closeAll(), checks.closeAll(), sceneRuns.closeAll(), aiSessions.close(), intents.close(), organizes.close(), workflows.close(), designs.close(), observer.close(), shares.close()]);
       await Promise.all(
         servers.map(
           (server) =>

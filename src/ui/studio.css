@@ -1654,3 +1654,273 @@ body:not([data-side="show"]) .side > #stage-show { display: none; }
 #quality-table { scroll-margin-top: 2.6rem; }
 .share-awaiting { border-left: 3px solid var(--color-accent); padding-left: var(--space-2); margin: var(--space-2) 0; }
 .share-awaiting h4 { margin: 0 0 0.25rem; }
+
+/* ---------- 業務の流れ図(src/ui/app/workflow/。ADR-0006 の前半) ---------- */
+.workflow-button { white-space: nowrap; }
+/* 狭い窓では「流れ図」だけにし、入りきらなければ上の帯の行を折り返す(横にはみ出さない) */
+@media (max-width: 1023px) {
+  .workflow-button .wide-only { display: none; }
+  .topbar-row { flex-wrap: wrap; }
+}
+.wf-view {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text);
+  --xy-edge-stroke: var(--color-line-strong);
+  --xy-edge-stroke-selected: var(--color-accent);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-handle-background-color: var(--color-line-strong);
+  --xy-background-pattern-dots-color: var(--color-line);
+  --xy-background-color: var(--color-bg);
+  --xy-attribution-background-color: transparent;
+}
+.wf-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface); border-bottom: var(--stroke-hair) solid var(--color-line);
+}
+.wf-toolbar h2 { margin: 0; font-size: var(--text-4); }
+.wf-tabs { display: flex; gap: var(--space-1); }
+.wf-tabs button { border-radius: var(--radius-pill); }
+.wf-tabs button.is-active { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.wf-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; align-items: center; }
+.wf-primary { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.wf-confirmed { color: var(--color-ok); font-weight: var(--weight-bold); }
+.wf-demo { position: relative; }
+.wf-demo-menu {
+  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 5;
+  list-style: none; margin: 0; padding: var(--space-2); min-width: 320px;
+  background: var(--color-surface); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-2);
+}
+.wf-demo-menu button { width: 100%; text-align: left; margin-bottom: var(--space-1); }
+.wf-message { margin: 0; padding: var(--space-2) var(--space-4); background: var(--color-warn-soft); color: var(--color-text); }
+.wf-main { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+.wf-canvas { width: 100%; height: 100%; min-height: 320px; }
+.wf-panel { overflow: auto; background: var(--color-surface); border-left: var(--stroke-hair) solid var(--color-line); }
+.wf-panel-body { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.wf-panel h2 { margin: 0; font-size: var(--text-4); }
+.wf-panel h3 { margin: var(--space-2) 0 0; font-size: var(--text-3); }
+.wf-field { display: grid; gap: var(--space-1); font-size: var(--text-2); }
+.wf-field input, .wf-field textarea, .wf-field select { font: inherit; width: 100%; box-sizing: border-box; }
+.wf-row { display: grid; grid-template-columns: 1fr 96px; gap: var(--space-2); }
+.wf-fills { display: grid; gap: var(--space-1); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-2); }
+.wf-suggested { margin: 0; font-size: var(--text-2); color: var(--color-text-muted); }
+.wf-gap { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-2); background: var(--color-danger-soft); }
+.wf-note { margin: 0; padding: var(--space-2); border-radius: var(--radius-2); background: var(--color-accent-soft); font-size: var(--text-2); }
+.wf-note-guess { background: var(--color-warn-soft); }
+.wf-note button { margin-left: var(--space-2); }
+.wf-muted { color: var(--color-text-muted); font-size: var(--text-2); margin: 0; }
+.wf-quiet { justify-self: start; }
+.wf-danger { justify-self: start; color: var(--color-danger); }
+.wf-counts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-2); }
+.wf-counts dt { color: var(--color-text-muted); }
+.wf-counts dd { margin: 0; }
+.wf-gap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.wf-gap-list li { display: grid; gap: 2px; }
+.wf-link-button { text-align: left; background: none; border: none; padding: 0; color: var(--color-link); text-decoration: underline; cursor: pointer; font: inherit; }
+.wf-footer {
+  display: flex; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-2) var(--space-4);
+  background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line); font-size: var(--text-2);
+}
+.wf-empty { flex: 1; padding: var(--space-6); max-width: 720px; }
+.wf-compare { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 0; }
+.wf-compare section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-bottom: var(--stroke-hair) solid var(--color-line); }
+.wf-compare h3 { margin: 0; padding: var(--space-2) var(--space-4); font-size: var(--text-3); background: var(--color-surface); }
+
+/* 帯(スイムレーン)と段のカード */
+.wf-lane { box-sizing: border-box; border-bottom: var(--stroke-hair) solid var(--color-line); background: var(--color-surface); pointer-events: all; }
+.wf-lane:nth-child(even) { background: var(--color-surface-sunken); }
+.wf-lane.is-selected { outline: var(--stroke-mark) solid var(--color-accent); outline-offset: -2px; }
+.wf-lane-label {
+  position: sticky; left: 0; width: 132px; height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-3);
+  border-right: var(--stroke-hair) solid var(--color-line);
+}
+.wf-lane-name { font-weight: var(--weight-bold); font-size: var(--text-3); line-height: var(--leading-tight); }
+.wf-lane-kind { font-size: var(--text-1); color: var(--color-text-muted); }
+.wf-lane-external .wf-lane-label { border-left: 4px solid var(--actor-product); }
+.wf-lane-team .wf-lane-label { border-left: 4px solid var(--actor-maker); }
+.wf-lane-person .wf-lane-label { border-left: 4px solid var(--actor-you); }
+.wf-lane-system .wf-lane-label { border-left: 4px solid var(--actor-gate); }
+.wf-step {
+  box-sizing: border-box; padding: var(--space-2) var(--space-3);
+  background: var(--color-surface); color: var(--color-text);
+  border: var(--stroke-hair) solid var(--color-line-strong); border-radius: var(--radius-2);
+  font-size: var(--text-2); line-height: var(--leading-tight);
+}
+.wf-step.is-selected { outline: var(--stroke-focus) solid var(--color-focus); outline-offset: 2px; }
+.wf-step.is-guess { border-style: dashed; }
+.wf-step.has-gap { border-color: var(--color-danger); border-width: var(--stroke-mark); }
+.wf-step.change-new { border-color: var(--color-ok); border-width: var(--stroke-mark); background: var(--color-ok-soft); }
+.wf-step.change-changed { border-color: var(--color-accent); border-width: var(--stroke-mark); background: var(--color-accent-soft); }
+.wf-step-title { font-weight: var(--weight-bold); margin: 2px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wf-step-badges, .wf-step-meta { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.wf-step-meta { color: var(--color-text-muted); font-size: var(--text-1); }
+.wf-badge { font-size: var(--text-1); padding: 0 var(--space-1); border-radius: var(--radius-1); background: var(--color-surface-sunken); }
+.wf-badge-guess { background: var(--color-warn-soft); color: var(--color-warn); }
+.wf-badge-gap { background: var(--color-danger-soft); color: var(--color-danger); }
+.wf-badge-new { background: var(--color-ok-soft); color: var(--color-ok); }
+.wf-badge-changed, .wf-badge-fill { background: var(--color-accent-soft); color: var(--color-accent); }
+.wf-chip { padding: 0 var(--space-1); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-1); }
+.react-flow__edge.wf-link-manual path.react-flow__edge-path,
+.react-flow__edge.wf-link-file path.react-flow__edge-path,
+.react-flow__edge.wf-link-email path.react-flow__edge-path { stroke-dasharray: 6 4; }
+.react-flow__edge.wf-link-auto path.react-flow__edge-path { stroke: var(--color-ok); }
+.react-flow__edge-textbg { fill: var(--color-surface); }
+.react-flow__edge-text { fill: var(--color-text-muted); font-size: 11px; }
+.react-flow__controls-button { background: var(--color-surface); color: var(--color-text); border-color: var(--color-line); }
+@media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none; } }
+:root[data-motion="off"] .react-flow__edge.animated path { animation: none; }
+
+/* ---------- 見せる(src/ui/app/workflow/Present.jsx)。お客さんと 1 つの画面で、今とこれからの流れを読む ----------
+   字は会議室の大きさ(:root[data-room="on"])と同じ 1.25 倍にする。会議室の大きさが入っていれば、もう大きくしない */
+.wf-present {
+  --present-scale: 1.25;
+  --text-1: calc(0.8125rem * var(--present-scale));
+  --text-2: calc(0.875rem * var(--present-scale));
+  --text-3: calc(1rem * var(--present-scale));
+  --text-4: calc(1.125rem * var(--present-scale));
+  --text-5: calc(1.375rem * var(--present-scale));
+  --text-6: calc(1.75rem * var(--present-scale));
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text);
+  font-size: var(--text-3);
+  --xy-edge-stroke: var(--color-line-strong);
+  --xy-edge-stroke-width: 1.5;
+  --xy-handle-background-color: transparent;
+  --xy-background-pattern-dots-color: var(--color-line);
+  --xy-background-color: var(--color-bg);
+  --xy-attribution-background-color: transparent;
+}
+:root[data-room="on"] .wf-present { --present-scale: 1; }
+.wf-present:focus { outline: none; }
+.wf-present-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface); border-bottom: var(--stroke-hair) solid var(--color-line);
+}
+.wf-present-head h2 { margin: 0; font-size: var(--text-5); }
+.wf-present-steps { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0 0 0 auto; padding: 0; font-size: var(--text-2); color: var(--color-text-muted); }
+.wf-present-steps li { padding: 2px var(--space-2); border-radius: var(--radius-pill); }
+.wf-present-steps li.is-current { background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--weight-bold); }
+.wf-present-fiction {
+  margin: 0; padding: var(--space-2) var(--space-5);
+  background: var(--color-warn-soft); color: var(--color-text); border-bottom: var(--stroke-hair) solid var(--color-fiction);
+  font-size: var(--text-2);
+}
+.wf-present-fiction strong { color: var(--color-fiction); margin-right: var(--space-2); }
+.wf-present-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.wf-present-lead { padding: var(--space-4) var(--space-5) var(--space-2); }
+.wf-present-lead h3 { margin: 0 0 var(--space-1); font-size: var(--text-6); line-height: var(--leading-tight); }
+.wf-present-lead p { margin: 0 0 var(--space-1); }
+.wf-present-lead .wf-badge { font-size: var(--text-2); }
+.wf-present-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
+.wf-present-lead-row h3 { flex-basis: 100%; }
+.wf-present-legend { color: var(--color-text-muted); }
+.wf-present-map { flex: 1; min-height: 0; display: flex; }
+.wf-present-map .wf-canvas { min-height: 240px; }
+/* 図は横に長いので、穴の一覧は図の下に札で並べる */
+.wf-present-split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(200px, 1fr) auto; }
+.wf-present-gaps {
+  margin: 0; padding: var(--space-3) var(--space-5); list-style: none; counter-reset: gap;
+  max-height: 42vh; overflow: auto; background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-content: start; gap: var(--space-3) var(--space-5);
+}
+.wf-present-gaps li { counter-increment: gap; padding-left: var(--space-3); border-left: var(--stroke-mark) solid var(--color-danger); }
+.wf-present-gaps li p { margin: 0 0 2px; }
+.wf-present-gap-title::before { content: counter(gap) ". "; }
+.wf-present-gaps .wf-badge { margin-left: var(--space-2); }
+.wf-present-gap-title { font-weight: var(--weight-bold); }
+.wf-present-gap-title .wf-muted { font-weight: normal; margin-left: var(--space-1); }
+.wf-present-fill strong { color: var(--color-accent); }
+.wf-present-numbers { border-collapse: collapse; font-size: var(--text-4); font-variant-numeric: tabular-nums; }
+.wf-present-numbers th, .wf-present-numbers td { padding: var(--space-1) var(--space-4); text-align: right; border-bottom: var(--stroke-hair) solid var(--color-line); }
+.wf-present-numbers th[scope="row"] { text-align: left; color: var(--color-text-muted); font-weight: normal; }
+.wf-present-numbers thead th { font-size: var(--text-3); color: var(--color-text-muted); }
+.wf-present-unmeasured p { margin: 0 0 var(--space-1); color: var(--color-text-muted); max-width: 40em; }
+.wf-present-compare { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; }
+.wf-present-compare section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-top: var(--stroke-hair) solid var(--color-line); }
+.wf-present-compare h4 { margin: 0; padding: var(--space-1) var(--space-5); font-size: var(--text-3); background: var(--color-surface); }
+.wf-present-compare .wf-canvas { min-height: 120px; }
+.wf-present-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line); font-size: var(--text-2);
+}
+.wf-present-foot button { font-size: var(--text-2); }
+.wf-present-exit { margin-left: auto; }
+/* 図の中の字は、直す画面と同じ大きさにする(段の大きさが決まっているので。図は全体が入る大きさに拡げる) */
+.wf-present .react-flow { --text-1: 0.8125rem; --text-2: 0.875rem; --text-3: 1rem; }
+/* 図の中: 目立たせない段は薄く。つなぐ口は出さない。人が承認する段には印 */
+.wf-present .react-flow__handle { opacity: 0; }
+.wf-step.is-dim { opacity: 0.4; }
+/* 低い画面(1280x720 など)では、見出しと穴の一覧を詰めて、図の高さを残す */
+@media (max-height: 820px) {
+  .wf-present-lead { padding-top: var(--space-2); }
+  .wf-present-lead h3 { font-size: var(--text-5); }
+  .wf-present-gaps { max-height: 30vh; padding-block: var(--space-2); }
+}
+.wf-step.is-approval { box-shadow: 0 0 0 var(--stroke-mark) var(--color-ok); }
+.wf-badge-approval { background: var(--color-ok-soft); color: var(--color-ok); font-weight: var(--weight-bold); }
+
+/* まとめを書き出す(src/ui/app/workflow/Summary.jsx)。画面では、印刷したときと同じ幅(A4 横の、余白の内側)で出す。
+   図の枠は mm で決める。画面と印刷で枠の大きさが変わらないので、図の入り方も変わらない */
+.wf-summary {
+  position: fixed; inset: 0; z-index: 60;
+  overflow: auto;
+  background: var(--color-bg); color: var(--color-text);
+  --xy-edge-stroke: var(--color-line-strong);
+}
+.wf-summary:focus { outline: none; }
+.wf-summary-bar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface); border-bottom: var(--stroke-hair) solid var(--color-line);
+}
+.wf-summary-bar-title { font-weight: var(--weight-bold); }
+.wf-summary-exit { margin-left: auto; }
+.wf-summary-doc { width: 277mm; margin: var(--space-5) auto; display: grid; gap: var(--space-5); }
+.wf-summary-page {
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-1);
+}
+.wf-summary-page h1 { margin: 0; font-size: var(--text-6); }
+.wf-summary-page h2 { margin: 0 0 var(--space-2); font-size: var(--text-5); }
+.wf-summary-page h2 + h2, .wf-summary-page ul + h2 { margin-top: var(--space-4); }
+.wf-summary-date { margin: var(--space-1) 0 var(--space-3); color: var(--color-text-muted); }
+.wf-summary-fiction {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-warn-soft); border: var(--stroke-hair) solid var(--color-fiction); border-radius: var(--radius-1);
+}
+.wf-summary-legend { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.wf-summary-points { margin: 0 0 var(--space-3); padding-left: var(--space-6); }
+.wf-summary-map { width: 100%; height: 160mm; margin-bottom: var(--space-3); display: flex; flex-direction: column; gap: 12px; }
+.wf-summary-strip { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--stroke-hair) solid var(--color-line); }
+.wf-summary-strip-note { margin: 0; padding: 0 var(--space-2); font-size: var(--text-1); color: var(--color-text-muted); }
+.wf-summary-strip .wf-canvas { flex: 1; min-height: 0; height: auto; }
+.wf-summary .react-flow__handle { opacity: 0; }
+/* 紙では図が縮むので、図の中の字を大きくする(段の札の幅は変えない) */
+.wf-summary-map .react-flow { --text-1: 0.9375rem; --text-2: 1.125rem; --text-3: 1.25rem; }
+.wf-summary-map .wf-step-title { font-size: 1.25rem; line-height: var(--leading-tight); }
+.wf-summary-table { width: 100%; border-collapse: collapse; font-size: var(--text-2); }
+.wf-summary-table th, .wf-summary-table td { padding: var(--space-1) var(--space-2); border: var(--stroke-hair) solid var(--color-line); text-align: left; vertical-align: top; }
+.wf-summary-table thead th { background: var(--color-surface-sunken); }
+.wf-summary-table tr { break-inside: avoid; }
+
+/* 印刷はまとめだけ。A4 横の用紙に、図ごとに 1 枚を使う */
+@page summary { size: A4 landscape; margin: 10mm; }
+@media print {
+  :root[data-print="summary"], :root[data-print="summary"] body { height: auto; overflow: visible; background: none; }
+  :root[data-print="summary"] body { display: block; }
+  :root[data-print="summary"] body > :not(.wf-summary) { display: none !important; }
+  :root[data-print="summary"] .wf-summary { position: static; overflow: visible; background: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .wf-summary-bar { display: none; }
+  .wf-summary-doc { page: summary; margin: 0; display: block; }
+  .wf-summary-page { border: none; border-radius: 0; padding: 0; }
+  .wf-summary-page + .wf-summary-page { break-before: page; }
+  .wf-summary-map { break-inside: avoid; }
+  .wf-summary-page h2 { break-after: avoid; }
+}

@@ -24,6 +24,8 @@
   },
   "scripts": {
     "start": "node bin/studio.js",
+    "app": "electron electron/main.js",
+    "app:build": "node scripts/build-ui.js && electron-builder --config electron-builder.yml",
     "observe": "node bin/observe.js",
     "relay": "node bin/relay.js",
     "observe:mcp": "node bin/observe-mcp.js",
@@ -47,6 +49,7 @@
   "dependencies": {
     "@radix-ui/colors": "3.0.0",
     "@radix-ui/themes": "3.3.0",
+    "@xyflow/react": "^12.12.1",
     "esbuild": "0.28.2",
     "lucide-react": "1.65.0",
     "playwright-core": "1.63.0",
@@ -54,6 +57,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
   }
 }

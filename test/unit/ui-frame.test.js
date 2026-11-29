@@ -79,8 +79,9 @@ test('束ねた枠は 1 つの ES module で、eval を使わず、studio.js を
   const bundle = (await buildUiBundle()).toString('utf8');
   assert.ok(bundle.length > 10_000);
   assert.doesNotMatch(bundle, /\beval\(|new Function\(/);
-  // 前からの画面のコードは index.html の別の script で読む。束には入れない
-  assert.doesNotMatch(bundle, /prototype-studio-token/);
+  // 前からの画面のコードは index.html の別の script で読む。束には入れない。
+  // 目印は studio.js にだけある文(鍵の置き場の名前は、業務の流れ図の API も読むので目印にしない)
+  assert.doesNotMatch(bundle, /この画面を開くための鍵がありません/);
   // 開発用の React は入れない
   assert.doesNotMatch(bundle, /react\.development|react-dom\.development/);
 });

@@ -75,7 +75,10 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
 
   // 2. 空のフォルダーに入れる。依存は手元のものを写しておき、ネットにつながない
   await fs.writeFile(path.join(project, 'package.json'), JSON.stringify({ name: 'try-studio', private: true }));
-  await fs.cp(await fs.realpath(path.join(ROOT, 'node_modules')), path.join(project, 'node_modules'), { recursive: true, verbatimSymlinks: true });
+  // デスクトップアプリの Electron の本体(開発の依存、約 270 MB)は、パッケージで入れたときには要らないので写さない
+  const modules = await fs.realpath(path.join(ROOT, 'node_modules'));
+  const electronBinary = path.join(modules, 'electron', 'dist');
+  await fs.cp(modules, path.join(project, 'node_modules'), { recursive: true, verbatimSymlinks: true, filter: (source) => source !== electronBinary });
   await run(NPM, ['install', path.join(work, info.filename), '--offline', '--ignore-scripts'], { cwd: project, env: npmEnv });
   assert.ok((await fs.stat(path.join(pkgDir, 'bin', 'studio.js'))).isFile());
 

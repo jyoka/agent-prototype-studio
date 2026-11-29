@@ -20,6 +20,7 @@ const USES = {
   check: '本物の AI で確かめる',
   intent: '本物の AI で目的を聞き出す',
   organize: '本物の AI でヒアリングを整理する',
+  workflow: '本物の AI で業務の流れ図を描く',
   design: '本物の AI で設計の案を出す',
   evals: '本物の AI で場面を回す',
 };
