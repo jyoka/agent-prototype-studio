@@ -5,6 +5,22 @@ import { DEFAULT_MAX_BUDGET_USD } from './claude-args.js';
 
 export const STUDIO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
+// npm のパッケージとして入れたもの(node_modules の中)から動いているか。clone したフォルダーなら false
+export function isInstalledPackage(root = STUDIO_ROOT) {
+  return root.split(path.sep).includes('node_modules');
+}
+
+// 同梱のライブラリ(react など)の置き場。clone なら <Studio>/node_modules。
+// パッケージとして入れたときは、npm が上の node_modules にまとめる(hoist)ので、Studio を含む node_modules も足す。
+// 入れたパッケージのフォルダーは読むだけにする。ここへは書かない
+export function bundledModuleDirs(root = STUDIO_ROOT) {
+  const dirs = [path.join(root, 'node_modules')];
+  const parts = root.split(path.sep);
+  const at = parts.lastIndexOf('node_modules');
+  if (at > 0) dirs.push(parts.slice(0, at + 1).join(path.sep) || path.sep);
+  return dirs;
+}
+
 export const DEFAULT_STUDIO_PORT = 4317;
 export const DEFAULT_PREVIEW_PORT = 4318;
 

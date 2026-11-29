@@ -1,10 +1,38 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 // 観察器のブラウザ。Playwright の Chromium だけを使う(docs/design/harness.md の 3.5)。
 // 利用者の Chrome と Edge は探さない。だから launch に channel も executablePath も渡さない(ADR-0002)。
 // launch はデバッグの口をパイプで開き、TCP のポートを開けない。プロフィールは毎回新しい一時のもの。
 
-export const INSTALL_COMMAND = 'npm run install:chromium';
+// clone したフォルダーなら npm run、npm のパッケージとして入れた(node_modules の中にある)なら CLI の install-browser で入れる。
+// 観察器は Studio のサーバーを import しないので、config.js の isInstalledPackage と同じ見分け方をここに書く
+const INSTALLED = fileURLToPath(import.meta.url).split(path.sep).includes('node_modules');
+export const INSTALL_COMMAND = INSTALLED ? 'npx prototype-studio install-browser' : 'npm run install:chromium';
+// 入れる場所の言い方。パッケージとして入れたときは、入れたフォルダーで npx を使う
+export const INSTALL_PLACE = INSTALLED ? 'Studio を入れたフォルダー' : 'Studio のフォルダー';
+
+// 観察に使う Chromium(headless shell)が入っているか。true、false、わからないときは null。
+// 起動はしないで、Playwright の置き場(既定は ~/.cache/ms-playwright)にフォルダーがあるかだけを見る。
+// 起動の前の案内に使うだけで、本当に使えるかは観察のときに launch して確かめる(unavailableReason)
+export function chromiumInstalled({ executablePath = () => chromium.executablePath() } = {}) {
+  try {
+    const executable = executablePath();
+    if (fs.existsSync(executable)) return true;
+    const parts = executable.split(path.sep);
+    const at = parts.findIndex((part) => /^chromium-\d+$/.test(part));
+    if (at <= 0) return null;
+    const registry = parts.slice(0, at).join(path.sep) || path.sep;
+    const browsers = JSON.parse(fs.readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core/package.json'))), 'utf8')).browsers;
+    const shell = browsers.find((browser) => browser.name === 'chromium-headless-shell');
+    if (!shell?.revision) return null;
+    return fs.existsSync(path.join(registry, `chromium_headless_shell-${shell.revision}`));
+  } catch {
+    return null;
+  }
+}
 
 // 起動、文脈を開く、閉じる、の時間の上限
 const LAUNCH_TIMEOUT_MS = 30_000;
@@ -23,7 +51,7 @@ export function unavailableReason(error) {
   const head = missing
     ? '観察に使う Playwright の Chromium が見つかりません。'
     : '観察に使う Playwright の Chromium を起動できませんでした。';
-  return `${lead}${head}Studio のフォルダーで \`${INSTALL_COMMAND}\` を実行して入れてから、もう一度試してください(${detail})`;
+  return `${lead}${head}${INSTALL_PLACE}で \`${INSTALL_COMMAND}\` を実行して入れてから、もう一度試してください(${detail})`;
 }
 
 // 起動の引数。観察の文脈の context.route(observe.js)は、ページの要求しか断てない。

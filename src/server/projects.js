@@ -65,12 +65,24 @@ export async function ensureSampleProjects(home, samplesRoot) {
     if (await exists(paths.root)) continue;
     await fs.mkdir(paths.studio, { recursive: true });
     await fs.cp(path.join(samplesRoot, sample.dir, 'app'), paths.app, { recursive: true });
+    // npm のパッケージとして入れた Studio は、読むだけの場所にあることがある。写しは利用者が直せるようにする
+    await addOwnerWrite(paths.app);
     // 最初のビルドが終わるまでの名前。ビルドの後は、目録から作った名前を出す(store.js)
     const title = await readManifestTitle(paths.app);
     await fs.writeFile(paths.meta, `${JSON.stringify(title ? { title } : {}, null, 2)}\n`);
     copied.push(sample.id);
   }
   return copied;
+}
+
+// 写したフォルダーとファイルに、持ち主の書き込みを足す(fs.cp は元の許可をそのまま写す)
+async function addOwnerWrite(dir) {
+  if (process.platform === 'win32') return;
+  const stat = await fs.lstat(dir);
+  if (stat.isSymbolicLink()) return;
+  await fs.chmod(dir, stat.mode | 0o200);
+  if (!stat.isDirectory()) return;
+  for (const entry of await fs.readdir(dir)) await addOwnerWrite(path.join(dir, entry));
 }
 
 async function readManifestTitle(appDir) {
