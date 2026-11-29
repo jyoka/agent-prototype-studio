@@ -100,7 +100,7 @@ npm run install:chromium   # 初回だけ。直した試作品を自動で確か
 npm start                  # 既定のブラウザで Studio が開く
 ```
 
-clone しないで、npm のパッケージとして入れることもできます。今は npm に公開していないので、受け取った tarball を入れます。データは `STUDIO_HOME`(既定は `~/PrototypeStudio`)に置き、入れたフォルダーには書きません([docs/usage.md の「パッケージから入れる」](docs/usage.md#パッケージから入れるclone-しない))。
+clone しないで、npm のパッケージとして入れることもできます。今は npm に公開していないので、受け取った tarball を入れます。データは `STUDIO_HOME`(既定は `~/PrototypeStudio`)に置き、入れたフォルダーには書きません([docs/usage.md の「パッケージから入れる」](docs/usage.md#パッケージから入れるclone-しない))。ターミナルを使わない、デスクトップアプリ(`npm run app`、配る版は `npm run app:build`)もあります([docs/desktop-app.md](docs/desktop-app.md))。
 
 ```sh
 npm install ./jyoka-prototype-studio-0.1.0.tgz   # 空のフォルダーで。公開した後は npm install @jyoka/prototype-studio
@@ -163,7 +163,7 @@ npm run evals -- sample-part-time --composition composition.json,compositions/b.
 | [usage.md](docs/usage.md) 使い方の全部 | [configuration.md](docs/configuration.md) 環境変数、`app/prototype.json`、`app/ai.json`、`app/composition.json`、データの置き場 | [architecture/hld.md](docs/architecture/hld.md) 部品とデータの流れ | [AGENTS.md](AGENTS.md) エージェント向けの入口 |
 | [claude-code.md](docs/claude-code.md) 実モデル(Claude Code)を使う | [troubleshooting.md](docs/troubleshooting.md) うまくいかないとき | [prd.md](docs/prd.md) 何を作るか | [CONTRIBUTING.md](CONTRIBUTING.md) 書き方、置き場所、テスト |
 | [handoff.md](docs/handoff.md) 引き継ぎの形(形式 4、仮) | [evidence/sim-a](docs/evidence/sim-a/README.md) 構成 A を実モデルで 1 回通した記録 | [design/agent-simulation.md](docs/design/agent-simulation.md) エージェントの構成を模擬して効果を見る基盤の設計(案) | |
-| | [evidence/sim-compare](docs/evidence/sim-compare/README.md) 場面の一覧を構成ごとに実モデルで回して比べた記録 | [ADR 0001](docs/adr/0001-local-runtime-and-isolation.md) ローカル実行と隔離の方式(仮採用) | |
+| [desktop-app.md](docs/desktop-app.md) デスクトップアプリ | [evidence/sim-compare](docs/evidence/sim-compare/README.md) 場面の一覧を構成ごとに実モデルで回して比べた記録 | [ADR 0001](docs/adr/0001-local-runtime-and-isolation.md) ローカル実行と隔離の方式(仮採用) | |
 | | [evidence/](docs/evidence/) ほかの実機の記録 | [ADR 0003](docs/adr/0003-agent-simulation.md) エージェントの構成を模擬する基盤(案) | |
 | | | [design/ui-ux-v2.md](docs/design/ui-ux-v2.md) 画面の作り直しの設計(設計。実装は別のカード) | [brand.md](docs/brand.md) 伝え方(1 文、名前、機能の文、見た目) |
 | | | [vision.md](docs/vision.md) 何のためにあるか、[design/ai-architecture-review.md](docs/design/ai-architecture-review.md) AI の作りを見せて人が承認する設計 | |
