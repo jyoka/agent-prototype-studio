@@ -7,7 +7,7 @@
 
 | 知りたいこと | 読むもの |
 |---|---|
-| 何のためにあるか(目的、原則、調子) | [docs/vision.md](docs/vision.md)(2026-10-29 に決めた。2026-10-31 に中心を変える案を足した) |
+| 何のためにあるか(目的、原則、調子) | [docs/vision.md](docs/vision.md)(2026-10-29 に決めた。2026-10-31 に中心を変える案を足した。2026-11-29 に、成果物を動き続けるワークフローに広げた。11 節が正) |
 | AI の作りを見せて、人が承認する | [docs/design/ai-architecture-review.md](docs/design/ai-architecture-review.md)、[ADR 0005](docs/adr/0005-ai-architecture-review.md)(案) |
 | 何を作るか | [docs/prd.md](docs/prd.md)(最後の「PRD の後に決めたこと」が正) |
 | 全体の部品とデータの流れ | [docs/architecture/hld.md](docs/architecture/hld.md) |
