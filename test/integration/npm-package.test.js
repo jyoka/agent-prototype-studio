@@ -65,7 +65,7 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
   const files = info.files.map((file) => file.path);
   const extra = files.filter((file) => !TOP_FILES.includes(file) && !RUNTIME_PREFIXES.some((prefix) => file.startsWith(prefix)));
   assert.deepEqual(extra, [], `動かすのに要らないファイルが入っています: ${extra.join(', ')}`);
-  for (const needed of ['bin/studio.js', 'src/server/index.js', 'src/ui/index.html', 'materials/default/source.json', 'materials/default/licenses/react-dom.txt']) {
+  for (const needed of ['bin/studio.js', 'src/server/index.js', 'src/ui/index.html', 'src/ui/app/main.jsx', 'materials/default/source.json', 'materials/default/licenses/react-dom.txt']) {
     assert.ok(files.includes(needed), `${needed} が入っていません`);
   }
   assert.ok(!files.some((file) => file.includes('/.studio/')), '見本の観察の結果(.studio/)が入っています');
@@ -137,6 +137,10 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
   const page = await fetch(new URL('/', url));
   assert.equal(page.status, 200);
   assert.match(await page.text(), /<html/i);
+  // 画面の枠(React)は、読むだけのパッケージのフォルダーから、メモリーの中で束ねて出す
+  const bundle = await fetch(new URL('/studio.bundle.js', url));
+  assert.equal(bundle.status, 200);
+  assert.match(await bundle.text(), /\/studio\.js/);
   const list = await fetch(new URL('/api/projects', url), { headers: { 'x-studio-token': token } });
   assert.equal(list.status, 200);
   assert.ok((await list.json()).projects.length > 0);

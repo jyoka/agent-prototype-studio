@@ -80,6 +80,7 @@ scripts/media/         npm run media。README と LP の画像と動く画像を
 scripts/site.js        npm run site。LP(site/)を 127.0.0.1 で配る
 site/                  LP(index.html、site.css、site.js、llms.txt)。公開しない
 src/ui/                Studio の画面と、観察用の親ページ(observe.html、observe.js)
+src/ui/app/            Studio の画面の React の部分(今は画面の枠)。起動の後にサーバーが束ねる(docs/design/react-migration.md)
 src/runtime/runtime.js 試作品に配る runtime。試作品のエラーを Studio の画面に知らせ、window.studio.ai を配る
 materials/default/     既定の素材の指針の要約(guide.md)、出典とライセンスの一覧(source.json)、原文(licenses/)。npm run materials:sources で一覧を作る
 samples/library/app/   固定のサンプル試作品(架空の図書室)
@@ -90,6 +91,8 @@ docs/                  使い方、設定、困ったとき、設計(architectur
 assets/brand/          LP とバナーの見た目の決まり(tokens.css)とバナー(banner-dark.svg、banner-light.svg)
 assets/media/          npm run media が撮った画像と動く画像(手で直さない)
 ```
+
+Studio の画面の React の部分(`src/ui/app/`)は、起動の後にサーバーが esbuild で束ねてメモリーに持つ(`src/server/ui-bundle.js`)。ビルドの手順はない。`src/ui/app/` を変えたら Studio を起動し直す。`studio.js`、`studio.css`、`index.html` は、ブラウザで読み込み直すだけで変わる。作りと残りのカードは [docs/design/react-migration.md](docs/design/react-migration.md)。
 
 隔離の方式は ADR-0001 に従う。Studio の画面は `127.0.0.1:4317`、試作品は別ポートの `localhost:4318` から、`sandbox` 属性つきの iframe と CSP で開く。
 

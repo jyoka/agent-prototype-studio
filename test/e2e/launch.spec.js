@@ -35,6 +35,44 @@ test('U1: 新しい置き場で開くと、AI と話せる求人相談が選ば�
   }
 });
 
+test('画面の枠は React が描き、前からの画面をその中に置く。CSP の違反も script の誤りも出ない', async ({ page, home }) => {
+  const studio = await launchStudio(home);
+  try {
+    // CSP の違反は、ページの script より先に入れた見張りで数える(Playwright の init script は CSP の外で動く)
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (event) => window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`));
+    });
+    const problems = [];
+    page.on('console', (message) => {
+      // ブラウザが自分で頼む favicon の 404 は数えない
+      if (message.location().url?.endsWith('/favicon.ico')) return;
+      if (message.type() === 'error' || /Content Security Policy/i.test(message.text())) problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(error.message));
+    await page.goto(studio.url);
+
+    // 枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し)は #studio-root の中にある
+    const root = page.locator('#studio-root');
+    for (const selector of ['header.topbar', '#now-line', '.frame-body', '#next-band']) await expect(root.locator(`:scope > ${selector}`)).toHaveCount(1);
+    await expect(root.locator('.frame-body > #mechanism')).toHaveCount(1);
+    // 前からの画面は、作業台と素材の引き出しに移り、<template> は残らない
+    await expect(page.locator('#bench > #bench-heading')).toHaveCount(1);
+    await expect(page.locator('#materials > .drawer-head')).toHaveCount(1);
+    await expect(page.locator('template')).toHaveCount(0);
+    // studio.js が動いている(段の名前を書き、試作品を読み込んだ)
+    await expect(page.locator('#stage-list button.stage[data-stage="talk"]')).not.toHaveText('');
+    await expect(page.locator('#project-title')).toHaveText(SAMPLES.jobConsult.name);
+    await page.keyboard.press('.');
+    await expect(page.locator('#mechanism')).toBeVisible();
+
+    expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+    expect(problems).toEqual([]);
+  } finally {
+    await studio.stop();
+  }
+});
+
 test('npm start で起動し、ブラウザでサンプルの試作品を操作できる', async ({ page, home }) => {
   const studio = await launchStudio(home, { useNpm: true });
   try {

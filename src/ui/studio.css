@@ -158,7 +158,9 @@ button { transition: background-color var(--motion-quick) var(--ease-out), borde
 * { box-sizing: border-box; }
 /* 画面の枠(ui-ux-v2.md の 2.2)。段の道筋、今の行、知らせ、作業台と引き出し、次の一手の帯を縦に並べ、作業台が残りの高さを使う */
 body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
-body > .topbar, body > .now-line, body > .now-info, body > .banner, body > .meeting-due, body > .next-band { flex: none; }
+/* 枠は React が #studio-root の中に描く(react-migration.md)。箱を作らず、中の枠の部品を body の flex に並べる */
+.studio-root { display: contents; }
+.studio-root > .topbar, .studio-root > .now-line, .studio-root > .now-info, .studio-root > .banner, .studio-root > .meeting-due, .studio-root > .next-band { flex: none; }
 h1, h2, h3 { margin: 0; }
 h1 { font-size: var(--text-4); }
 h2 { font-size: var(--text-3); }
@@ -1121,7 +1123,8 @@ body[data-intent] .layout, body[data-intent] .stage-panel { display: none; }
 /* 見せる画面(user-journey.md の J7)。試作品と確かめたい問いだけを出す。
    上の帯、知らせ、言葉で直す、その他の引き出し、試す欄の道具と記録(data-studio-only)は隠す */
 /* 見せる画面(data-show="customer")。段の道筋、今の行、次の一手の帯、仕組みの引き出しを出さない(ui-ux-v2.md の 4.6) */
-body[data-show="customer"] > :not(.frame-body):not(dialog),
+body[data-show="customer"] > :not(.studio-root):not(.frame-body):not(dialog),
+body[data-show="customer"] .studio-root > :not(.frame-body):not(dialog),
 body[data-show="customer"] .bench > :not(.layout),
 body[data-show="customer"] .drawer { display: none !important; }
 /* 操作役の画面(data-show="operator")。枠は出し、作業台は試作品と見せる欄の 2 列にする */
