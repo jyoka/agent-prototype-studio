@@ -7212,7 +7212,7 @@ $('closing-back').addEventListener('click', () => {
 // 案と場面は外から来た文字なので、ほかと同じく textContent と value でだけ出す。
 // record はサーバーの状態。sceneDraft は直している場面の一覧(次の段へ進むときに保存する)
 const DESIGN_MARKS = { none: '設計なし', skipped: '設計なし', drafting: '設計: 下書き', decided: '設計: 決めた' };
-const designUi = { open: false, projectId: null, record: null, waiting: false, declined: false, sceneDraft: null, seq: 0, timer: null };
+const designUi = { open: false, projectId: null, record: null, waiting: false, declined: false, sceneDraft: null, seq: 0, timer: null, acting: null };
 const designEls = {
   section: $('design'),
   heading: $('design-heading'),
@@ -7736,22 +7736,37 @@ async function startDesign(guide) {
 
 // 1 回の POST で、返った状態を出す
 // dropScenes は、送った場面の書きかけを、返事を描く前に捨てる。
-// 一覧の読み直しを待つ間に打った文を、後から捨てないため
+// 一覧の読み直しを待つ間に打った文を、後から捨てないため。
+// 'sent' のときは、返事を待つ間に場面を打ち直していたら捨てない(送った後に打った文を消さない)
 async function designAct(action, body, { dropScenes = false } = {}) {
   const id = designUi.projectId;
   if (!id) return null;
   designError(null);
   const { seq } = designUi;
+  // サーバーは同じ試作品の操作を 1 つずつしか受けない。前の POST の返事を待ってから送る
+  const before = designUi.acting;
+  let done;
+  designUi.acting = new Promise((resolve) => { done = resolve; });
   try {
-    const { design } = await api(designPath(id, action), { method: 'POST', json: body ?? {} });
+    await before;
     if (seq !== designUi.seq) return null;
-    if (dropScenes) designUi.sceneDraft = null;
+    const sentScenes = JSON.stringify(designUi.sceneDraft);
+    let design;
+    try {
+      ({ design } = await api(designPath(id, action), { method: 'POST', json: body ?? {} }));
+    } finally {
+      done();
+    }
+    if (seq !== designUi.seq) return null;
+    if (dropScenes === true || (dropScenes === 'sent' && JSON.stringify(designUi.sceneDraft) === sentScenes)) designUi.sceneDraft = null;
     showDesign(design);
     await refreshDesignList();
     return design;
   } catch (error) {
     if (seq === designUi.seq) designFailed(error);
     return null;
+  } finally {
+    done();
   }
 }
 
@@ -7759,8 +7774,9 @@ async function designAct(action, body, { dropScenes = false } = {}) {
 async function saveDesignDrafts() {
   const record = designUi.record;
   const step = designCurrent(record);
-  if (designUi.sceneDraft) {
-    const saved = await designAct('scenes', { scenes: designUi.sceneDraft }, { dropScenes: true });
+  // 保存を待つ間に打った文は書きかけに残るので、残らなくなるまで保存する
+  while (designUi.sceneDraft) {
+    const saved = await designAct('scenes', { scenes: designUi.sceneDraft }, { dropScenes: 'sent' });
     if (!saved) return false;
   }
   const note = designEls.note.value.trim();
@@ -7774,7 +7790,8 @@ async function saveDesignDrafts() {
 async function chooseDesign(step, option) {
   const same = designCurrent(designUi.record).chosen === option;
   const scenes = same && designUi.sceneDraft ? designUi.sceneDraft : undefined;
-  await designAct('choose', { step, option, note: designEls.noteBox.hidden ? undefined : designEls.note.value.trim(), scenes }, { dropScenes: true });
+  // 同じ案なら、返事を待つ間に打った場面の文は書きかけに残す。別の案なら場面が入れ替わるので捨てる
+  await designAct('choose', { step, option, note: designEls.noteBox.hidden ? undefined : designEls.note.value.trim(), scenes }, { dropScenes: same ? 'sent' : true });
 }
 
 async function goDesign(step) {
