@@ -18,6 +18,7 @@
 | データ設計を DB の設計の土台にする(正の形、DDL、試作品の DB、既存のシステム) | [docs/design/data-platform.md](docs/design/data-platform.md)(案。9 節の「決めること」を運営者が決めるまで実装しない) |
 | ヒアリングの現場、同時に作ることとコメント | [docs/design/field-session.md](docs/design/field-session.md)、[docs/design/collaboration.md](docs/design/collaboration.md)、[ADR 0004](docs/adr/0004-shared-session-and-customer-data.md)(案。決めたことは各文書の「決めたこと」。ADR 0004 は段 1 を採用、段 2 は未決) |
 | 使い方の全部 | [docs/usage.md](docs/usage.md)、[docs/claude-code.md](docs/claude-code.md) |
+| デスクトップアプリ(Electron。起動、束ね方、窓の守り、PATH) | [docs/desktop-app.md](docs/desktop-app.md)。自分で動かすときも `STUDIO_AGENT=fake` を付ける |
 
 ## 書き方
 

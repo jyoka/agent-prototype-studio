@@ -187,6 +187,19 @@ async function startCommand() {
   }
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  // デスクトップアプリ(electron/main.js)が子として起動したとき。IPC で URL を返し、止める合図とアプリの終わりを受ける。
+  // 止め方は Ctrl+C と同じ stop()。Windows にはシグナルがないので、IPC で受ける
+  if (process.send && !process.connected) {
+    // 起動の途中でアプリが終わっていた
+    stop();
+  } else if (process.send) {
+    process.on('message', (message) => {
+      if (message?.type === 'stop') stop();
+    });
+    // アプリが落ちて IPC が切れたときも、サーバーを残さない
+    process.on('disconnect', stop);
+    process.send({ type: 'ready', url: studio.url, ports: { studio: studio.ports.studio, preview: studio.ports.preview }, home: config.home });
+  }
   // ターミナルを閉じたとき
   process.on('SIGHUP', stop);
   // 例外などで、止める手順を待たずに終わるとき。作る AI は別のプロセスグループなので、残さず止める
