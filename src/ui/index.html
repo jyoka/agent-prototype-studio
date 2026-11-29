@@ -6,8 +6,10 @@
   <title>Prototype Studio</title>
   <link rel="stylesheet" href="/studio.css">
   <!-- 枠は React で描く(src/ui/app/。サーバーが esbuild で束ねて /studio.bundle.js で出す)。
-       描き終えてから、その script が前からの画面のコード(/studio.js)を読む。docs/design/react-migration.md -->
+       module の script は書いた順に動く。だから前からの画面のコード(/studio.js)は、枠を描き終えてから動き、
+       どちらも load の前に終わる。docs/design/react-migration.md の 2 節 -->
   <script type="module" src="/studio.bundle.js"></script>
+  <script type="module" src="/studio.js"></script>
 </head>
 <body>
   <!-- 画面の枠(ui-ux-v2.md の 2.2)。段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出しは src/ui/app/frame/ が描く -->

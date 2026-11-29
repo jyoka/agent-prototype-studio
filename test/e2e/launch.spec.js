@@ -68,6 +68,9 @@ test('画面の枠は React が描き、前からの画面をその中に置く�
 
     expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
     expect(problems).toEqual([]);
+    // 枠は、前もって束ねたファイル(globalSetup が作る。npm pack で配るのと同じ)から出している
+    expect(studio.output()).toMatch(/画面: 前もって束ねたファイルを使います/);
+    expect(studio.output()).not.toMatch(/メモリーで束ねました/);
   } finally {
     await studio.stop();
   }

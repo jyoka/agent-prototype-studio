@@ -80,7 +80,8 @@ scripts/media/         npm run media。README と LP の画像と動く画像を
 scripts/site.js        npm run site。LP(site/)を 127.0.0.1 で配る
 site/                  LP(index.html、site.css、site.js、llms.txt)。公開しない
 src/ui/                Studio の画面と、観察用の親ページ(observe.html、observe.js)
-src/ui/app/            Studio の画面の React の部分(今は画面の枠)。起動の後にサーバーが束ねる(docs/design/react-migration.md)
+src/ui/app/            Studio の画面の React の部分(今は画面の枠)。npm run build:ui で dist/ui/ に束ねる(docs/design/react-migration.md)
+dist/ui/               束ねた画面の枠(studio.bundle.js)。git に入れない。npm pack で配る
 src/runtime/runtime.js 試作品に配る runtime。試作品のエラーを Studio の画面に知らせ、window.studio.ai を配る
 materials/default/     既定の素材の指針の要約(guide.md)、出典とライセンスの一覧(source.json)、原文(licenses/)。npm run materials:sources で一覧を作る
 samples/library/app/   固定のサンプル試作品(架空の図書室)
@@ -92,7 +93,14 @@ assets/brand/          LP とバナーの見た目の決まり(tokens.css)とバ
 assets/media/          npm run media が撮った画像と動く画像(手で直さない)
 ```
 
-Studio の画面の React の部分(`src/ui/app/`)は、起動の後にサーバーが esbuild で束ねてメモリーに持つ(`src/server/ui-bundle.js`)。ビルドの手順はない。`src/ui/app/` を変えたら Studio を起動し直す。`studio.js`、`studio.css`、`index.html` は、ブラウザで読み込み直すだけで変わる。作りと残りのカードは [docs/design/react-migration.md](docs/design/react-migration.md)。
+Studio の画面の React の部分(`src/ui/app/`)は、`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` に束ねる。Studio はこのファイルをそのまま出す(`src/server/ui-bundle.js`)。利用者が、CI で確かめたのと同じファイルを動かすため。
+
+- `npm pack` は `prepack` で、E2E(`npm run test:e2e`)は `globalSetup` で、先に `build:ui` を動かす
+- ファイルがないとき(clone したばかり)は、Studio が起動の後にメモリーで束ねる。ファイルには書かない
+- `src/ui/app/` を変えながら見るときは、`STUDIO_UI_DEV=1 STUDIO_AGENT=fake npm start` で起動する。ファイルがあっても、メモリーで束ねる。変えたら起動し直す
+- どちらを使ったかは、起動のときにターミナルに出る(`画面: …`)。ファイルが `src/ui/app/` より古いときも出る
+
+`studio.js`、`studio.css`、`index.html` は、ブラウザで読み込み直すだけで変わる。作りと残りのカードは [docs/design/react-migration.md](docs/design/react-migration.md)。
 
 隔離の方式は ADR-0001 に従う。Studio の画面は `127.0.0.1:4317`、試作品は別ポートの `localhost:4318` から、`sandbox` 属性つきの iframe と CSP で開く。
 

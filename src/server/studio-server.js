@@ -28,11 +28,11 @@ const MAX_TOKENS_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_GUIDES_BODY_BYTES = 8 * 1024 * 1024;
 
 const UI_DIR = path.join(STUDIO_ROOT, 'src', 'ui');
-// ファイルではなく、メモリーに束ねたものを出す印
+// 束ねた画面の枠を出す印。前もって束ねたファイルか、メモリーで束ねたもの(ui-bundle.js)
 const UI_BUNDLE = Symbol('studio.bundle.js');
 const UI_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
-  // 画面の枠(React。src/ui/app/ を起動の後に esbuild で束ねたもの。ui-bundle.js)。index.html が読み、これが studio.js を読む
+  // 画面の枠(React。src/ui/app/ を esbuild で束ねたもの。ui-bundle.js)。index.html が読み、次に studio.js を読む
   '/studio.bundle.js': [UI_BUNDLE, 'text/javascript; charset=utf-8'],
   '/studio.js': ['studio.js', 'text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css', 'text/css; charset=utf-8'],
@@ -778,6 +778,17 @@ async function sendUiFile(req, res, uiFile, ports) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('見つかりません');
     return;
+  }
+  // 画面(/)も、束ねた枠を用意できたときだけ出す。用意できないまま空の枠を出さない
+  if (uiFile[0] === UI_BUNDLE || uiFile[0] === 'index.html') {
+    try {
+      await uiBundle();
+    } catch (error) {
+      console.error(error);
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+      res.end('画面の枠を用意できませんでした。Studio を起動したターミナルの表示を確かめてください(npm run build:ui で直ることがあります)');
+      return;
+    }
   }
   const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.join(UI_DIR, uiFile[0]));
   res.writeHead(200, {

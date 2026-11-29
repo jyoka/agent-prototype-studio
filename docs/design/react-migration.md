@@ -10,8 +10,9 @@ Studio の画面を、手で DOM を組む書き方(`src/ui/studio.js`)から Re
 
 - 画面の枠は React が描きます。段の道筋、今の行、作業台の入れ物、次の一手の帯、仕組みの引き出しです(`src/ui/app/frame/`)
 - 作業台の中身と素材の引き出しは、まだ前からの画面です。`index.html` の `<template>` に置き、枠が描いたときに決まった場所へ移します
-- 束ねるのは Studio のサーバーです。起動の後に esbuild で 1 回だけ束ね、メモリーに持ち、`/studio.bundle.js` で出します。ビルドの手順は増えません
-- 束ねた script が枠を描き終えてから、前からの `/studio.js` を読みます。`studio.js` は変えていません
+- 枠は前もって束ねます。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` を作り、サーバーがそれを `/studio.bundle.js` で出します。`npm pack` と E2E は、先に束ねます(3 節。運営者が 2026-11-29 に決めた)
+- ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、サーバーが起動の後にメモリーで束ねます(開発用)
+- `index.html` は、束ねた script の次に前からの `/studio.js` を読みます。枠を描き終えてから動きます。`studio.js` は変えていません
 - CSP は変えていません(`studio-server.js` の `studioCsp`。`script-src 'self'`)。束ねたものは 1 つのファイルで、inline の script も eval も使いません
 
 ## 2. 今の作り
@@ -22,13 +23,15 @@ flowchart LR
   bundle["/studio.bundle.js<br/>src/ui/app/ を束ねたもの"]
   frame["React の枠<br/>StudioFrame"]
   legacy["/studio.js<br/>前からの画面のコード"]
-  server["studio-server.js<br/>ui-bundle.js が esbuild で束ねる"]
+  dist["dist/ui/studio.bundle.js<br/>npm run build:ui が作る"]
+  server["studio-server.js<br/>ui-bundle.js が読む"]
 
-  server -- "起動の後に 1 回束ね、メモリーから出す" --> bundle
+  dist -- "起動のときに 1 回読み、メモリーから出す" --> server
+  server --> bundle
   html -- "script type=module" --> bundle
   bundle -- "1. flushSync で描く" --> frame
   frame -- "2. LegacyMount が template を移す" --> html
-  bundle -- "3. import する" --> legacy
+  html -- "3. 次の script で読む" --> legacy
   legacy -- "id とクラスで探して、文と状態を書く" --> frame
 ```
 
@@ -37,29 +40,39 @@ flowchart LR
 1. ブラウザが `index.html` を読みます。中にあるのは、空の `#studio-root` と、前からの画面の `<template>` だけです
 2. `/studio.bundle.js`(ES module)が動き、`#studio-root` に枠を描きます。`flushSync` で、同期で描き終えます
 3. 枠の `LegacyMount` が、描いたとき(`useLayoutEffect`)に `<template>` の中身を移します。作業台は `#bench`、素材は `#materials`、スクリーンショットの窓は `#shot-dialog` です
-4. 束ねた script が `/studio.js` を `import` します。`studio.js` は読み込んだときに id で要素を探すので、枠と中身がそろってから読みます
+4. `index.html` の次の `<script type="module">` で、`/studio.js` が動きます。module の script は書いた順に動くので、枠と中身がそろってから動きます。`studio.js` は読み込んだときに id で要素を探すので、この順番が要ります
+5. 2 つの script は、どちらも `DOMContentLoaded` と `load` の前に終わります。前と同じです。束ねた script から `import()` で読むと、`load` の後に `studio.js` が動くことがあり、URL から鍵を消す前に `load` が来ました(launch の E2E で見つけた)
 
 `studio.js` から見ると、DOM は前と同じです。id、クラス、属性、文は前の `index.html` と同じにしました。違うのは、枠の部品が `body` の直下ではなく `#studio-root` の下にあることだけです。`#studio-root` は `display: contents` なので、見た目と並びは変わりません。`body > …` で書いていた CSS は `.studio-root > …` に直しました。
 
-## 3. 束ね方: 起動のときにメモリーで束ねる
+## 3. 束ね方: 前もって束ねたファイルを出す
 
-`src/server/ui-bundle.js` が、`src/ui/app/main.jsx` を入口に esbuild で束ねます。
+運営者が 2026-11-29 に決めました。利用者は、CI が確かめたのと同じファイルを動かします。そのため、枠は前もって束ね、`npm pack` の tarball に入れます。
 
 | 決め方 | 中身 |
 |---|---|
-| いつ束ねるか | 起動の後に 1 回(`index.js` の `warmUiBundle`)。束ね終わる前に画面が頼んだら、終わるのを待って出す |
-| どこに置くか | メモリーだけ。ファイルに書かない |
-| 失敗したら | `/studio.bundle.js` が 500 になり、ターミナルに esbuild の誤りが出る。次に頼まれたときにもう一度束ねる |
-| 形 | 1 つの ES module、minify、React は本番用(`process.env.NODE_ENV` は `production`)。source map は付けない |
-| 変えたとき | `src/ui/app/` を変えたら、Studio を起動し直す。見張って束ね直す仕組みは、まだない |
+| 束ねるもの | `scripts/build-ui.js`(`npm run build:ui`)が、`src/ui/app/main.jsx` を入口に esbuild で束ね、`dist/ui/studio.bundle.js` に書く |
+| いつ束ねるか | `npm pack` の `prepack`、E2E の前(`playwright.config.js` の `globalSetup`、`test/e2e/global-setup.js`)、手で `npm run build:ui` したとき |
+| どこに置くか | `dist/ui/`。git には入れない(`.gitignore`)。`package.json` の `files` に入れて配る |
+| 出し方 | `src/server/ui-bundle.js` が、起動のときに 1 回読み、メモリーに持って出す。esbuild は呼ばない |
+| 開発用の道 | ファイルがないとき(clone したばかり)と、`STUDIO_UI_DEV=1` のときだけ、起動のときにメモリーで束ねる。ファイルには書かない |
+| どちらの道か | 起動のときにターミナルに出す(`画面: 前もって束ねたファイルを使います` か `画面: src/ui/app/ をメモリーで束ねました`)。ファイルが `src/ui/app/` より古ければ、それも出す |
+| 失敗したら | ファイルがなく、束ねるのにも失敗したら、起動のときに理由をターミナルに出す。`/` と `/studio.bundle.js` は、空の枠を出さずに 500 と理由の文を返す。次に頼まれたときに、もう一度束ねる |
+| 形 | 1 つの ES module、minify、React は本番用(`process.env.NODE_ENV` は `production`)。source map は付けない。今は 230 KB ほどで、束ねるのは 0.1 秒かからない |
 
-前もって束ねたファイルを置く案と比べて、こちらを選びました。理由は次の 3 つです。
+開発のときの流れは次のとおりです。
 
-- npm のパッケージとして入れたときも、そのまま動く。入れたフォルダーは読むだけでよい(task 29 の決まり)。esbuild と react はもともと動かすのに要る依存です
-- 束ねたファイルを git に入れない。入れると、元の `.jsx` と食い違ったまま配る心配がある。`prepack` で作る手もあるが、clone して `npm start` する人にも同じ手順が要る
-- かかる時間が小さい見込み。束ねるのは React と枠だけで、起動の後に先に始めるので、最初の画面はほとんど待たない。測った値は、まだない(このカードの作業の場には依存が入っておらず、測れなかった)
+- `src/ui/app/` を変えながら見るときは、`STUDIO_UI_DEV=1 STUDIO_AGENT=fake npm start`。変えたら起動し直す
+- `STUDIO_UI_DEV` を付けずに見るときは、先に `npm run build:ui`。付けないと、前に束ねた古いファイルを出すことがある(ターミナルに出る)
+- E2E は、自分で束ねてから回る。手で束ねなくてよい
 
-パッケージにするカード(task 29 の続き)で、前もって束ねる方が良いと分かったら、`ui-bundle.js` の中だけを変えます。サーバーの口(`/studio.bundle.js`)は同じにします。
+確かめるテストは次のとおりです。
+
+- `test/unit/ui-bundle.test.js`: ファイルがあれば esbuild を呼ばない。ないときと開発用は、メモリーで束ねる
+- `test/integration/npm-package.test.js`: tarball に `dist/ui/studio.bundle.js` が入り、入れたパッケージは、そのファイルをそのまま出す
+- `test/e2e/launch.spec.js`: E2E が、前もって束ねたファイルで動いている
+
+前の版(このカードの初め)は、起動のたびにメモリーで束ねていました。それだと、配るものと CI で確かめたものが、同じだと言えません。
 
 ## 4. フォルダーの形
 
@@ -70,7 +83,7 @@ src/ui/
   studio.css            見た目。ui-ux-v2.md の 10.6 の変数を使う。部品ごとに分けるのは最後のカード
   guide.js              案内の言葉(12 の状態と「これは何?」)。studio.js が読む
   app/
-    main.jsx            入口。枠を描き、studio.js を読む
+    main.jsx            入口。枠を描く(studio.js は index.html の次の script が読む)
     frame/              画面の枠(ui-ux-v2.md の 2.2)
       StudioFrame.jsx   枠の全体。上から段の道筋、今の行、作業台、次の一手の帯
       TopBar.jsx        上の帯(試作品のメニュー、保存、素材、表示)と段の道筋
@@ -79,7 +92,9 @@ src/ui/
       NextBand.jsx      次の一手の帯
       MechanismDrawer.jsx 仕組みの引き出し
       LegacyMount.jsx   前からの画面を枠の中に置く
-src/server/ui-bundle.js 束ねる。studio-server.js が /studio.bundle.js で出す
+scripts/build-ui.js     npm run build:ui。dist/ui/studio.bundle.js に束ねる
+src/server/ui-bundle.js 束ねたファイルを読む(なければメモリーで束ねる)。studio-server.js が /studio.bundle.js で出す
+dist/ui/                束ねたもの。git に入れず、npm pack で配る
 ```
 
 これからのカードでは、段ごとの作業台を `src/ui/app/benches/<段>/` に、段をまたいで使う部品を `src/ui/app/parts/` に置きます。名前(ファイル、関数)は英語、画面の文は日本語です。JSX は `.jsx` で書き、TypeScript にはしません(周りのコードに合わせる)。
@@ -131,6 +146,5 @@ ui-ux-v2.md の 9 つの段と画面ごとに分けました。上から順に�
 
 ## 9. 決めていないこと
 
-- 開発のときに、`src/ui/app/` を見張って束ね直すか。今は起動し直す。カードが進んで不便になったら、開発のときだけ esbuild の `context().rebuild()` を使う案を考える
+- 開発のときに、`src/ui/app/` を見張って束ね直すか。今は `STUDIO_UI_DEV=1` で起動し直す。カードが進んで不便になったら、開発のときだけ esbuild の `context().rebuild()` を使う案を考える
 - 束ねたもののキャッシュの仕方。今は `Cache-Control: no-store`(ほかの画面のファイルと同じ)。大きくなったら、名前に中身の hash を入れる
-- 前もって束ねるか(3 節)。パッケージにするカードで決める

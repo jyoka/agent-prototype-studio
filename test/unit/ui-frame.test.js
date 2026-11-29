@@ -67,18 +67,20 @@ test('index.html は枠の入れ物と前からの画面だけを持ち、script
   const index = await read('src/ui/index.html');
   assert.match(index, /<div id="studio-root"/);
   const scripts = [...index.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-  assert.deepEqual(scripts, ['<script type="module" src="/studio.bundle.js">']);
+  // 枠の束が先、前からの画面のコードが後。module の script は書いた順に動き、load の前に終わる
+  assert.deepEqual(scripts, ['<script type="module" src="/studio.bundle.js">', '<script type="module" src="/studio.js">']);
   assert.doesNotMatch(index, /<script>|\son[a-z]+="/, 'inline の script と on* の属性は CSP で止まる');
   for (const template of ['legacy-bench', 'legacy-materials', 'legacy-shot-dialog']) {
     assert.match(index, new RegExp(`<template id="${template}">`));
   }
 });
 
-test('束ねた枠は 1 つの ES module で、eval を使わず、studio.js を後から読む', async () => {
+test('束ねた枠は 1 つの ES module で、eval を使わず、studio.js を中に入れない', async () => {
   const bundle = (await buildUiBundle()).toString('utf8');
   assert.ok(bundle.length > 10_000);
   assert.doesNotMatch(bundle, /\beval\(|new Function\(/);
-  assert.match(bundle, /\/studio\.js/);
+  // 前からの画面のコードは index.html の別の script で読む。束には入れない
+  assert.doesNotMatch(bundle, /prototype-studio-token/);
   // 開発用の React は入れない
   assert.doesNotMatch(bundle, /react\.development|react-dom\.development/);
 });

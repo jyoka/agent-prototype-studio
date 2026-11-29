@@ -18,7 +18,7 @@ const run = promisify(execFile);
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 // 動かすのに要るもの(package.json の files)。ここに無いものが tarball に入っていたら失敗にする
-const RUNTIME_PREFIXES = ['bin/', 'src/', 'materials/default/', 'samples/'];
+const RUNTIME_PREFIXES = ['bin/', 'src/', 'dist/ui/', 'materials/default/', 'samples/'];
 const TOP_FILES = ['package.json', 'README.md'];
 
 async function tree(dir) {
@@ -57,7 +57,7 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
     npm_config_update_notifier: 'false',
   };
 
-  // 1. npm pack(prepack があれば、ここで動く。UI のビルドを足すときも同じ道を通る)
+  // 1. npm pack。prepack(npm run build:ui)が、画面の枠を dist/ui/studio.bundle.js に束ねる
   const packed = await run(NPM, ['pack', ROOT, '--json', '--pack-destination', work], { cwd: work, env: npmEnv, maxBuffer: 16 * 1024 * 1024 });
   const report = JSON.parse(packed.stdout);
   const info = Array.isArray(report) ? report[0] : Object.values(report)[0];
@@ -65,7 +65,7 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
   const files = info.files.map((file) => file.path);
   const extra = files.filter((file) => !TOP_FILES.includes(file) && !RUNTIME_PREFIXES.some((prefix) => file.startsWith(prefix)));
   assert.deepEqual(extra, [], `動かすのに要らないファイルが入っています: ${extra.join(', ')}`);
-  for (const needed of ['bin/studio.js', 'src/server/index.js', 'src/ui/index.html', 'src/ui/app/main.jsx', 'materials/default/source.json', 'materials/default/licenses/react-dom.txt']) {
+  for (const needed of ['bin/studio.js', 'src/server/index.js', 'src/ui/index.html', 'src/ui/app/main.jsx', 'dist/ui/studio.bundle.js', 'materials/default/source.json', 'materials/default/licenses/react-dom.txt']) {
     assert.ok(files.includes(needed), `${needed} が入っていません`);
   }
   assert.ok(!files.some((file) => file.includes('/.studio/')), '見本の観察の結果(.studio/)が入っています');
@@ -137,10 +137,12 @@ test('npm pack の中身は動かすのに要るものだけで、入れたも�
   const page = await fetch(new URL('/', url));
   assert.equal(page.status, 200);
   assert.match(await page.text(), /<html/i);
-  // 画面の枠(React)は、読むだけのパッケージのフォルダーから、メモリーの中で束ねて出す
+  // 画面の枠(React)は、tarball に入れた前もって束ねたファイルを、そのまま出す。esbuild で束ね直さない
+  assert.match(output, /画面: 前もって束ねたファイルを使います\(dist\/ui\/studio\.bundle\.js\)/);
+  assert.doesNotMatch(output, /メモリーで束ねました/);
   const bundle = await fetch(new URL('/studio.bundle.js', url));
   assert.equal(bundle.status, 200);
-  assert.match(await bundle.text(), /\/studio\.js/);
+  assert.deepEqual(Buffer.from(await bundle.arrayBuffer()), await fs.readFile(path.join(pkgDir, 'dist', 'ui', 'studio.bundle.js')));
   const list = await fetch(new URL('/api/projects', url), { headers: { 'x-studio-token': token } });
   assert.equal(list.status, 200);
   assert.ok((await list.json()).projects.length > 0);

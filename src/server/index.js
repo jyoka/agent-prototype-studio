@@ -39,7 +39,7 @@ import { consentView, describeCost, RealAiConsent } from './real-ai.js';
 import { STUDIO_SYSTEM_PROMPT } from './claude-args.js';
 import { createToken } from './security.js';
 import { createStudioHandler } from './studio-server.js';
-import { warmUiBundle } from './ui-bundle.js';
+import { prepareUiBundle } from './ui-bundle.js';
 import { ProjectStore } from './store.js';
 import { ProjectVersions, recoverInterrupted } from './versions.js';
 
@@ -413,8 +413,9 @@ export async function startStudio(config, { log = () => {}, env = process.env, s
 
   try {
     ports.studio = await listenOrExplain(studioServer, config.studioPort, '127.0.0.1', 'STUDIO_PORT');
-    // 画面の枠(React)を先に束ねておく。最初の画面の読み込みを待たせない(ui-bundle.js)
-    warmUiBundle();
+    // 画面の枠(React)を先に用意し、前もって束ねたファイルか、メモリーで束ねたかを出す。
+    // 用意できなければ、ここで誤りを出す。画面は空の枠を出さずに理由を返す(ui-bundle.js)
+    await prepareUiBundle({ log });
     // 番号を OS に任せたとき(0)は、127.0.0.1 で空いていた番号が ::1 では使われていることがある。そのときは番号を選び直す
     const attempts = config.previewPort === 0 ? PREVIEW_PORT_ATTEMPTS : 1;
     for (let attempt = 1; ; attempt += 1) {
