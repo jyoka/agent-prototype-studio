@@ -6,7 +6,7 @@ import { IntentError } from './intent.js';
 import { DEFAULT_COMPOSITION, DEFAULT_COMPOSITIONS, DEFAULT_EVALS, MANIFEST_FILE, readManifest } from './manifest.js';
 import { isValidProjectId, listProjects, projectPaths } from './projects.js';
 import { BusyError, NotFoundError } from './store.js';
-import { aiDataOptions, DATA_FILE, dataCoverage, dataRequestLines, designTableFile, fixedDataOptions, reshapeDataOption, sampleData } from './data-design.js';
+import { aiDataOptions, DATA_FILE, dataCoverage, dataRequestLines, designTableFile, fixedDataOptions, reshapeDataOption, sampleData, toDataModel } from './data-design.js';
 import { judgeRag, shelfFromDataDesign } from './data-shelf.js';
 
 // 設計の案内(docs/design/user-journey.md の段 3、J2)。問題、使う人、場面、データ、エージェントの構成、画面の 6 つの段。
@@ -611,8 +611,14 @@ export class ProjectDesigns {
 
   // K2 より前の設計には、データの段がない。決まった案を足す(選ぶまで「この設計で作る」は押せない)。ファイルは次に書くときに直る。
   // 選ぶと、ほかの段と同じく後ろの段(構成、画面)は確かめ直しになる。データの案が構成の前提になるため
+  // 形 1(task 31 より前)のデータの案は、読むときに形 2 に直す(data-design.js の toDataModel。必ず入るかなどは null)。
+  // 表、項目、架空のデータは変えないので、前の試作品はそのまま動く
   withDataStep(id, record) {
-    if (record.steps.data) return record;
+    if (record.steps.data) {
+      const step = record.steps.data;
+      const options = Array.isArray(step.options) ? step.options.map(toDataModel) : step.options;
+      return { ...record, steps: { ...record.steps, data: { ...step, options } } };
+    }
     const options = numbered(record.gen ?? 1, fixedDataOptions(this.boardOf(id)));
     return { ...record, steps: { ...record.steps, data: { options, source: 'fixed', chosen: null, text: null, note: '', decidedAt: null, stale: false } } };
   }
