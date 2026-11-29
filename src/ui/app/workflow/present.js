@@ -35,7 +35,7 @@ export function keyAction(key) {
 }
 
 // 話に出ていない段か(サーバーの isGuess と同じ)
-const isGuess = (step) => (step.sources ?? []).length === 0 && !step.checkedAt && step.by !== 'person';
+export const isGuess = (step) => (step.sources ?? []).length === 0 && !step.checkedAt && step.by !== 'person';
 
 // 穴の場面に出す行。埋め方は人が選んだものだけ。AI の案(suggested)は、選ばれていなければ出さない。
 // 理由は AI の案に付いた文なので、選んだ埋め方が案と同じときだけ出す(違う埋め方に、案の理由を付けない)

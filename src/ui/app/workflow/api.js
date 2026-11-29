@@ -27,6 +27,8 @@ export const workflowApi = {
   future: (id, rev) => call(`${base(id)}/workflow/future`, { method: 'POST', body: { rev } }).then((r) => r.workflow),
   confirm: (id, rev) => call(`${base(id)}/workflow/confirm`, { method: 'POST', body: { rev } }).then((r) => r.workflow),
   cancel: (id) => call(`${base(id)}/workflow/cancel`, { method: 'POST', body: {} }),
+  // 整理の板(まとめに、聞き取った要点と確かめたものを出す)
+  organize: (id) => call(`${base(id)}/organize`).then((r) => r.organize),
   // 架空のヒアリングを整理の板の要点として足す(src/server/organize.js の addPoint)
   addPoint: (id, text) => call(`${base(id)}/organize/point`, { method: 'POST', body: { text } }),
 };
