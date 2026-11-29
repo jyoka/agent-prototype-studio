@@ -42,3 +42,13 @@ export const DEMO_HEARINGS = {
     ],
   },
 };
+
+// 整理の板の要点が、架空のヒアリングから来たか。その架空のヒアリングの要点が全部あれば、その key を返す。なければ null。
+// お客さんに見せる画面(見せる画面)で、題材が架空だと必ず出すために使う(vision.md の 7 節)
+export function demoHearingOf(points = []) {
+  const texts = new Set((points ?? []).map((point) => (typeof point === 'string' ? point : point?.text)));
+  for (const [key, demo] of Object.entries(DEMO_HEARINGS)) {
+    if (demo.points.every((text) => texts.has(text))) return key;
+  }
+  return null;
+}

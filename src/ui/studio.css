@@ -1772,3 +1772,95 @@ body:not([data-side="show"]) .side > #stage-show { display: none; }
 .react-flow__controls-button { background: var(--color-surface); color: var(--color-text); border-color: var(--color-line); }
 @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none; } }
 :root[data-motion="off"] .react-flow__edge.animated path { animation: none; }
+
+/* ---------- 見せる(src/ui/app/workflow/Present.jsx)。お客さんと 1 つの画面で、今とこれからの流れを読む ----------
+   字は会議室の大きさ(:root[data-room="on"])と同じ 1.25 倍にする。会議室の大きさが入っていれば、もう大きくしない */
+.wf-present {
+  --present-scale: 1.25;
+  --text-1: calc(0.8125rem * var(--present-scale));
+  --text-2: calc(0.875rem * var(--present-scale));
+  --text-3: calc(1rem * var(--present-scale));
+  --text-4: calc(1.125rem * var(--present-scale));
+  --text-5: calc(1.375rem * var(--present-scale));
+  --text-6: calc(1.75rem * var(--present-scale));
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text);
+  font-size: var(--text-3);
+  --xy-edge-stroke: var(--color-line-strong);
+  --xy-edge-stroke-width: 1.5;
+  --xy-handle-background-color: transparent;
+  --xy-background-pattern-dots-color: var(--color-line);
+  --xy-background-color: var(--color-bg);
+  --xy-attribution-background-color: transparent;
+}
+:root[data-room="on"] .wf-present { --present-scale: 1; }
+.wf-present:focus { outline: none; }
+.wf-present-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface); border-bottom: var(--stroke-hair) solid var(--color-line);
+}
+.wf-present-head h2 { margin: 0; font-size: var(--text-5); }
+.wf-present-steps { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0 0 0 auto; padding: 0; font-size: var(--text-2); color: var(--color-text-muted); }
+.wf-present-steps li { padding: 2px var(--space-2); border-radius: var(--radius-pill); }
+.wf-present-steps li.is-current { background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--weight-bold); }
+.wf-present-fiction {
+  margin: 0; padding: var(--space-2) var(--space-5);
+  background: var(--color-warn-soft); color: var(--color-text); border-bottom: var(--stroke-hair) solid var(--color-fiction);
+  font-size: var(--text-2);
+}
+.wf-present-fiction strong { color: var(--color-fiction); margin-right: var(--space-2); }
+.wf-present-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.wf-present-lead { padding: var(--space-4) var(--space-5) var(--space-2); }
+.wf-present-lead h3 { margin: 0 0 var(--space-1); font-size: var(--text-6); line-height: var(--leading-tight); }
+.wf-present-lead p { margin: 0 0 var(--space-1); }
+.wf-present-lead .wf-badge { font-size: var(--text-2); }
+.wf-present-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
+.wf-present-lead-row h3 { flex-basis: 100%; }
+.wf-present-legend { color: var(--color-text-muted); }
+.wf-present-map { flex: 1; min-height: 0; display: flex; }
+.wf-present-map .wf-canvas { min-height: 240px; }
+/* 図は横に長いので、穴の一覧は図の下に札で並べる */
+.wf-present-split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(200px, 1fr) auto; }
+.wf-present-gaps {
+  margin: 0; padding: var(--space-3) var(--space-5); list-style: none; counter-reset: gap;
+  max-height: 42vh; overflow: auto; background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-content: start; gap: var(--space-3) var(--space-5);
+}
+.wf-present-gaps li { counter-increment: gap; padding-left: var(--space-3); border-left: var(--stroke-mark) solid var(--color-danger); }
+.wf-present-gaps li p { margin: 0 0 2px; }
+.wf-present-gap-title::before { content: counter(gap) ". "; }
+.wf-present-gaps .wf-badge { margin-left: var(--space-2); }
+.wf-present-gap-title { font-weight: var(--weight-bold); }
+.wf-present-gap-title .wf-muted { font-weight: normal; margin-left: var(--space-1); }
+.wf-present-fill strong { color: var(--color-accent); }
+.wf-present-numbers { border-collapse: collapse; font-size: var(--text-4); font-variant-numeric: tabular-nums; }
+.wf-present-numbers th, .wf-present-numbers td { padding: var(--space-1) var(--space-4); text-align: right; border-bottom: var(--stroke-hair) solid var(--color-line); }
+.wf-present-numbers th[scope="row"] { text-align: left; color: var(--color-text-muted); font-weight: normal; }
+.wf-present-numbers thead th { font-size: var(--text-3); color: var(--color-text-muted); }
+.wf-present-unmeasured p { margin: 0 0 var(--space-1); color: var(--color-text-muted); max-width: 40em; }
+.wf-present-compare { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; }
+.wf-present-compare section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-top: var(--stroke-hair) solid var(--color-line); }
+.wf-present-compare h4 { margin: 0; padding: var(--space-1) var(--space-5); font-size: var(--text-3); background: var(--color-surface); }
+.wf-present-compare .wf-canvas { min-height: 120px; }
+.wf-present-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line); font-size: var(--text-2);
+}
+.wf-present-foot button { font-size: var(--text-2); }
+.wf-present-exit { margin-left: auto; }
+/* 図の中の字は、直す画面と同じ大きさにする(段の大きさが決まっているので。図は全体が入る大きさに拡げる) */
+.wf-present .react-flow { --text-1: 0.8125rem; --text-2: 0.875rem; --text-3: 1rem; }
+/* 図の中: 目立たせない段は薄く。つなぐ口は出さない。人が承認する段には印 */
+.wf-present .react-flow__handle { opacity: 0; }
+.wf-step.is-dim { opacity: 0.4; }
+/* 低い画面(1280x720 など)では、見出しと穴の一覧を詰めて、図の高さを残す */
+@media (max-height: 820px) {
+  .wf-present-lead { padding-top: var(--space-2); }
+  .wf-present-lead h3 { font-size: var(--text-5); }
+  .wf-present-gaps { max-height: 30vh; padding-block: var(--space-2); }
+}
+.wf-step.is-approval { box-shadow: 0 0 0 var(--stroke-mark) var(--color-ok); }
+.wf-badge-approval { background: var(--color-ok-soft); color: var(--color-ok); font-weight: var(--weight-bold); }

@@ -2,7 +2,7 @@
 // 図の正は model(サーバーの workflow-map.json)。ここでは絵に直して出し、動かした、つないだ、消したを onChange で返す。
 // 外から来た文字(段の名前など)は、React の {} で文字として出す
 import { useEffect, useMemo, useState } from 'react';
-import { applyNodeChanges, Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
+import { applyNodeChanges, Background, Controls, Handle, MarkerType, Position, ReactFlow, useReactFlow, useStore } from '@xyflow/react';
 import { CHANGES, FILLS, LANE_H, LANE_KINDS, LINK_KINDS, addLink, mapWidth, laneY, moveStep, NODE_W, placeAt, removeLinks, removeSteps, stepPosition } from './model.js';
 
 function LaneNode({ data }) {
@@ -17,15 +17,19 @@ function LaneNode({ data }) {
 }
 
 function StepNode({ data, selected }) {
-  const { step, gap, future } = data;
+  const { step, gap, future, dim, approval, present } = data;
   const change = future ? step.change : null;
-  const classes = ['wf-step', selected ? 'is-selected' : '', step.guess ? 'is-guess' : '', gap ? 'has-gap' : '', change ? `change-${change}` : '', step.fill ? `fill-${step.fill}` : ''].filter(Boolean).join(' ');
+  const classes = ['wf-step', selected ? 'is-selected' : '', step.guess ? 'is-guess' : '', gap ? 'has-gap' : '', change ? `change-${change}` : '', step.fill ? `fill-${step.fill}` : '', dim ? 'is-dim' : '', approval ? 'is-approval' : ''].filter(Boolean).join(' ');
+  // 見せるときは、直す人への案内(「確かめた」を押す、埋め方を選ぶ)を出さない
+  const guessTitle = present ? '話に出ていない段です。推測で描きました' : '話に出ていない段です。合っていれば「確かめた」を押してください';
+  const gapText = gap?.fill ? `穴: ${FILLS[gap.fill]}` : present ? '穴' : '穴: 埋め方を選ぶ';
   return (
     <div className={classes} style={{ width: NODE_W }}>
       <Handle type="target" position={Position.Left} />
       <div className="wf-step-badges">
-        {step.guess && <span className="wf-badge wf-badge-guess" title="話に出ていない段です。合っていれば「確かめた」を押してください">推測</span>}
-        {!future && gap && <span className="wf-badge wf-badge-gap">{gap.fill ? `穴: ${FILLS[gap.fill]}` : '穴: 埋め方を選ぶ'}</span>}
+        {step.guess && <span className="wf-badge wf-badge-guess" title={guessTitle}>推測</span>}
+        {!future && gap && <span className="wf-badge wf-badge-gap">{gapText}</span>}
+        {future && approval && <span className="wf-badge wf-badge-approval">人が承認する</span>}
         {future && change && change !== 'same' && <span className={`wf-badge wf-badge-${change}`}>{CHANGES[change]}</span>}
         {future && step.fill && step.fill !== 'human' && <span className="wf-badge wf-badge-fill">{FILLS[step.fill]}</span>}
       </div>
@@ -42,7 +46,18 @@ function StepNode({ data, selected }) {
 
 const nodeTypes = { lane: LaneNode, step: StepNode };
 
-function toNodes(map, gaps, { future, selection }) {
+// 読むだけの図は、枠の大きさが変わったら(窓を広げた、全画面にした)全体を入れ直す
+function FitOnResize() {
+  const { fitView } = useReactFlow();
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
+  useEffect(() => {
+    if (width > 0 && height > 0) fitView({ padding: 0.08 });
+  }, [fitView, width, height]);
+  return null;
+}
+
+function toNodes(map, gaps, { future, selection, emphasis, approvals, present }) {
   const width = Math.max(mapWidth(map), 900);
   const laneIndex = new Map(map.lanes.map((lane, index) => [lane.id, index]));
   const gapOf = new Map((gaps ?? []).map((gap) => [gap.step, gap]));
@@ -61,7 +76,7 @@ function toNodes(map, gaps, { future, selection }) {
     id: step.id,
     type: 'step',
     position: stepPosition(laneIndex.get(step.lane) ?? 0, step.col),
-    data: { step, gap: gapOf.get(step.id) ?? null, future },
+    data: { step, gap: gapOf.get(step.id) ?? null, future, dim: Boolean(emphasis) && !emphasis.has(step.id), approval: approvals.has(step.id), present },
     selected: selection?.type === 'step' && selection.id === step.id,
   }));
   return [...lanes, ...steps];
@@ -81,9 +96,12 @@ function toEdges(map, selection) {
   }));
 }
 
-// readOnly は並べて見るときと、見せるとき。動かせず、つなげず、消せない
-export function MapCanvas({ map, gaps, future = false, readOnly = false, selection = null, onSelect = () => {}, onChange = () => {}, ariaLabel }) {
-  const built = useMemo(() => toNodes(map, gaps, { future, selection }), [map, gaps, future, selection]);
+const NO_APPROVALS = new Set();
+
+// readOnly は並べて見るときと、見せるとき。動かせず、つなげず、消せない。
+// 見せるとき(present)は、emphasis の段だけを目立たせ、ほかを薄く出す。approvals は人が承認する段の id
+export function MapCanvas({ map, gaps, future = false, readOnly = false, present = false, emphasis = null, approvals = NO_APPROVALS, selection = null, onSelect = () => {}, onChange = () => {}, ariaLabel }) {
+  const built = useMemo(() => toNodes(map, gaps, { future, selection, emphasis, approvals, present }), [map, gaps, future, selection, emphasis, approvals, present]);
   const [nodes, setNodes] = useState(built);
   // 図が変わったら絵を置き直す(動かしている途中の位置は、離したときに図へ入る)
   useEffect(() => setNodes(built), [built]);
@@ -123,6 +141,7 @@ export function MapCanvas({ map, gaps, future = false, readOnly = false, selecti
       >
         <Background gap={24} size={1} />
         {!readOnly && <Controls showInteractive={false} />}
+        {readOnly && <FitOnResize />}
       </ReactFlow>
     </div>
   );

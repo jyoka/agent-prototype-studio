@@ -5,6 +5,7 @@ import { IntentError } from './intent.js';
 import { isValidProjectId, listProjects, projectPaths } from './projects.js';
 import { findRecords } from './redact.js';
 import { BusyError, NotFoundError } from './store.js';
+import { demoHearingOf } from './demo-hearings.js';
 import { FILLS, LANE_KINDS, LINK_KINDS } from './workflow-map-ai.js';
 
 // 業務の流れ図(docs/adr/0006-tech-stack-for-running-workflows.md の前半)。
@@ -292,7 +293,7 @@ export class ProjectWorkflows {
     const workflow = this.records.get(id);
     const base = workflow ? workflowView(workflow) : { ...workflowView(emptyWorkflow()), status: 'none' };
     const board = this.organizeOf(id);
-    return { ...base, thinking: this.calling.has(id), ai: this.aiMode(id), hearing: { points: board?.points?.length ?? 0, items: board?.items?.length ?? 0 } };
+    return { ...base, thinking: this.calling.has(id), ai: this.aiMode(id), hearing: { points: board?.points?.length ?? 0, items: board?.items?.length ?? 0, demo: demoHearingOf(board?.points) } };
   }
 
   async view(id) {
