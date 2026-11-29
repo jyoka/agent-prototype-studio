@@ -705,31 +705,24 @@ async function organizeCall(argv) {
 }
 
 // 流れ図を描く AI の偽物(src/server/workflow-map-ai.js)。--json-schema に lanes がある起動で動く。
-// 要点の中の語で、帯(役)、道具、困りごと、穴の埋め方の案を決める。題材に依存させない(採用、配達、相談のどれでも描ける)
-const WORKFLOW_ROLES = [
-  [/応募者|候補者|お客さん|利用者|申込者/, 'external'],
-  [/面接官|現場|部署|チーム|部門/, 'team'],
-  [/部長|役員|社長|上長/, 'person'],
-  [/人事|採用担当|担当者|担当|事務|受付/, 'person'],
-];
-const WORKFLOW_TOOLS = [[/kintone/i, 'kintone'], [/excel|エクセル|表計算/i, 'Excel'], [/slack/i, 'Slack'], [/メール|mail/i, 'メール'], [/カレンダー|日程/, 'カレンダー'], [/紙|印刷/, '紙'], [/電話/, '電話']];
-const WORKFLOW_LINKS = { メール: 'email', Slack: 'chat', Excel: 'file', 紙: 'file', 電話: 'meeting' };
+// 要点の中の語で、帯(役)、道具、困りごと、穴の埋め方の案を決める。題材に依存させない(経理、営業、問い合わせ、採用のどれでも描ける)。
+// 帯の名前は、話に出た役の言葉をそのまま使う(〜担当、〜係、〜課、〜部、〜チーム、〜長、〜者、〜先 と、よく使う役の名前)
+const WORKFLOW_ROLE = /(お客さん|お客様|顧客|[\p{Script=Han}\p{Script=Katakana}ー]{0,8}(?:担当者|担当|係|課|部門|部|チーム|センター|長|官|者|先)|スタッフ|オペレーター|マネージャー|リーダー|営業|経理|総務|人事|法務|事務|受付)(が|は)/gu;
+const roleKind = (name) => (/お客|顧客|取引先|委託先|利用者|申込者|応募者|候補者|先$/.test(name) ? 'external' : /課|部門|部$|チーム|センター|現場/.test(name) ? 'team' : 'person');
+const WORKFLOW_TOOLS = [[/kintone/i, 'kintone'], [/salesforce/i, 'Salesforce'], [/会計ソフト/, '会計ソフト'], [/excel|エクセル|表計算|スプレッドシート/i, 'Excel'], [/slack|チャット/i, 'Slack'], [/フォーム/, 'フォーム'], [/メール|mail/i, 'メール'], [/銀行/, '銀行のサイト'], [/カレンダー|日程/, 'カレンダー'], [/紙|印刷/, '紙'], [/電話/, '電話']];
+const WORKFLOW_LINKS = { メール: 'email', Slack: 'chat', Excel: 'file', 紙: 'file', 電話: 'meeting', フォーム: 'auto' };
 // 上から順に見る。待つ所を、読んで書く所より先に見る(「まとめを送って返事を待つ」は待つ所)
 const WORKFLOW_GAPS = [
   [/写し|写す|転記|コピー|貼り|入れ直/, 'connect', '同じ中身を別の道具に手で写しているので、道具をつなげば写さずに済む'],
+  [/見比べ|照合|突き合わせ/, 'agent', '2 つを見比べる仕事なので、AI エージェントが見比べ、合わない所だけを人に知らせる形にできる'],
   [/忘れ|遅れ|待つ|待た|抜け/, 'connect', '知らせが届かずに待つ所なので、道具をつないで自動で知らせる'],
   [/探す|一覧で探|どこにいる|見つから/, 'app', '探す仕事なので、1 つの画面にまとめると探さずに済む'],
   [/まとめ|要約|下書き|書く|読む/, 'agent', '読んで書く仕事なので、AI エージェントが下書きし、人が確かめる形にできる'],
 ];
 
-// 文の中の「役 + が/は」(する人)。2 人いれば、2 人目の前で文を分ける(「面接官が決めたら、採用担当が送る」は 2 つの段)
+// 文の中の「役 + が/は」(する人)。2 人いれば、2 人目の前で文を分ける(「上長が承認したら、経理担当が支払う」は 2 つの段)
 function actorsOf(text) {
-  const found = [];
-  for (const [words, kind] of WORKFLOW_ROLES) {
-    const pattern = new RegExp(`(${words.source})(が|は)`, 'g');
-    for (const match of text.matchAll(pattern)) found.push({ at: match.index, name: match[1], kind });
-  }
-  return found.sort((a, b) => a.at - b.at).filter((actor, index, list) => index === 0 || actor.at !== list[index - 1].at);
+  return [...text.matchAll(WORKFLOW_ROLE)].map((match) => ({ at: match.index, name: match[1], kind: roleKind(match[1]) }));
 }
 
 function isWorkflowCall(argv) {
