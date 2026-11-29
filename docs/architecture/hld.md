@@ -4,6 +4,7 @@ Prototype Studio が何でできていて、データがどこを流れるかの
 
 - なぜこの作りなのか(隔離の 3 つの層、作る AI の起動のしかた)は [ADR 0001](../adr/0001-local-runtime-and-isolation.md) に書きます。ここでは繰り返しません
 - 画面の作り直しの設計は [docs/design/ui-ux-v2.md](../design/ui-ux-v2.md) にあります(前の [ux-redesign.md](../design/ux-redesign.md) に置き換わった)。この HLD は、今の画面のまま書いています
+- 画面を React に移す計画は [docs/design/react-migration.md](../design/react-migration.md) にあります。今は枠だけが React です
 - 目的と範囲の元は [PRD](../prd.md) です
 - 関数、ファイルの形式、守る約束を書く LLD は、まだありません。harness の作り直し(#293)の後で作ります
 
@@ -51,7 +52,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph browser["ブラウザ"]
-        ui["Studio の画面<br/>src/ui/studio.js"]
+        ui["Studio の画面<br/>src/ui/app/(React の枠)、src/ui/studio.js"]
         frame["試作品の iframe(sandbox、CSP)<br/>ビルドした app/ と src/runtime/runtime.js<br/>(会話の枠 studio-talk も同じ束に入る)"]
     end
 
@@ -211,7 +212,7 @@ flowchart TB
 | 部品 | ファイル | すること |
 |---|---|---|
 | 起動 | `bin/studio.js`、`src/server/index.js`、`src/server/config.js` | 環境変数を読み、サンプルを写し、途中で止まった復元を戻し、2 つのサーバーを loopback で待ち受ける。起動ごとのトークンを作る |
-| Studio の API と画面 | `src/server/studio-server.js`、`src/server/security.js` | `/api/projects/...`、`/api/real-ai`、`/api/first-steps`、`/api/hints` の API と、`src/ui/` の画面を出す。Host、Origin、トークンを確かめる。画面は、どの段でも同じ枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し。[ui-ux-v2.md の 2.2](../design/ui-ux-v2.md#22-画面の枠))で、作業台だけが入れ替わる。枠は `src/ui/studio.js` の `renderFrame` が描き、次の一手のボタンは作業台のボタンを帯に移して出す。案内の言葉(12 の状態の印と 3 つの文、「これは何?」の 3 つの問い。[ui-ux-v2.md の 5 節](../design/ui-ux-v2.md#5-案内の設計))は `src/ui/guide.js` にまとめ、`studio.js` が読む |
+| Studio の API と画面 | `src/server/studio-server.js`、`src/server/security.js` | `/api/projects/...`、`/api/real-ai`、`/api/first-steps`、`/api/hints` の API と、`src/ui/` の画面を出す。Host、Origin、トークンを確かめる。画面は、どの段でも同じ枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し。[ui-ux-v2.md の 2.2](../design/ui-ux-v2.md#22-画面の枠))で、作業台だけが入れ替わる。枠の形は React が描く(`src/ui/app/frame/`。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` に束ね、`src/server/ui-bundle.js` がそれを `/studio.bundle.js` で出す。`npm pack` の `prepack` と E2E の前にも束ねる。ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、起動の後にメモリーで束ねる。束ねた枠を用意できなければ、`/` は空の枠を出さずに 500 を返す)。`index.html` は束ねた script の次に `/studio.js` を読み(module の script は書いた順に動く)、作業台の中身(`index.html` の `<template>`)は枠の `LegacyMount` が置く。枠の文と状態は `src/ui/studio.js` の `renderFrame` が書き、次の一手のボタンは作業台のボタンを帯に移して出す。React への移行の計画は [react-migration.md](../design/react-migration.md)。案内の言葉(12 の状態の印と 3 つの文、「これは何?」の 3 つの問い。[ui-ux-v2.md の 5 節](../design/ui-ux-v2.md#5-案内の設計))は `src/ui/guide.js` にまとめ、`studio.js` が読む |
 | 最初の一歩の進み方 | `src/server/first-steps.js` | 3 つの手順(試す → 言葉で直す → 直った結果を試す)の進み方と、案内を閉じたことを、メモリーにだけ持つ(起動し直すと消える)。1 番と 3 番は `ai/messages` と `ai/retry` の成功(AI のない試作品は、画面が送る `POST /api/first-steps` の `touched`)で進む。2 番は、作る run の状態(`BuildRequests.statuses`)が `passed`、`fixed`、`unverified` のどれかなら済み。`/api/projects` の試作品ごとの `firstSteps` と、全体の `firstSteps.dismissed` で返す |
 | 「その場で」の 1 行を覚えた回数 | `src/server/hints.js` | 欄の中の案内の 1 行(`.hint`、ui-ux-v2.md の 5.1)を、操作の種類ごとに 2 回したら出さないための回数。Studio のデータの置き場の `hints.json` に置く(利用者ごと。試作品のフォルダーには入れない)。中身は種類と回数だけ。`GET /api/hints` で読み、`POST /api/hints` の `{ seen }` で 1 回足し、`{ reset: true }`(表示のメニューの「案内をもう一度出す」)で全部を戻す |
 | 会の始めとお客さんのデータ | `src/server/meeting.js` | `/api/meetings` と `/api/projects/<id>/meeting` で、会を用意し、同意と消す日を `.studio/meeting.json` に持つ。同意の前は AI を呼ぶ口を止める。`erase` で試作品、版、run、引き継ぎの書き出し、メモリーを消す。下の「会の始めとお客さんのデータ」 |

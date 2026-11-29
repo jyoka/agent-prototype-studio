@@ -11,6 +11,7 @@
 | `STUDIO_PREVIEW_PORT` | `4318` | 試作品を配信するポート。`0` で空いている番号 |
 | `STUDIO_NO_OPEN` | なし | `1` でブラウザを自動で開かない |
 | `STUDIO_START_SCREEN` | なし | `0` で、起動のときにはじめの画面([usage.md](usage.md#目的を聞き出すはじめの画面))を出さない。「新しく作る」からは開ける |
+| `STUDIO_UI_DEV` | なし | `1` で、画面の枠を前もって束ねたファイル(`dist/ui/studio.bundle.js`)を使わず、起動のときに `src/ui/app/` をメモリーで束ねる。画面を作る人向け([react-migration.md の 3 節](design/react-migration.md#3-束ね方-前もって束ねたファイルを出す)) |
 | `STUDIO_AGENT` | `auto` | 作る AI。`auto`(自動)は、Claude Code が見つかり、版が足り、ログインしていれば Claude Code を使い、そうでなければ作る AI の欄を使えない状態にして理由を出す。`claude` は Claude Code に固定する(判定は自動と同じ)。`fake` は偽接続で、モデルを呼ばない。テストと開発では `fake` か偽の `claude` を明示する |
 | `STUDIO_ALLOW_CLAUDE_CODE` | なし | `0` でプロダクト内 AI に Claude Code(本物の AI)を選べなくする(会社として止めたいとき)。目的の聞き出しも本物の AI を呼ばず、決まった問いで進む。ヒアリングの整理も呼ばず、手で振り分ける。書かなければ選べる。使う前に画面で同意する([claude-code.md](claude-code.md#本物の-ai-を使う前の同意))。`0` と `1`(前の決まりの名残りで、書かないのと同じ)のほかの値では起動しない |
 | `STUDIO_CLAUDE_BIN` | PATH の `claude` | 起動する Claude Code の場所。作る AI(`STUDIO_AGENT` が `auto` か `claude`)とプロダクト内 AI の両方で使う。ない場所を指すと、作る AI は「ない」になる。テストでは偽の CLI を指す |

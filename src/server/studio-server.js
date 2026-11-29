@@ -18,6 +18,7 @@ import { CommentError } from './comments.js';
 import { VersionError } from './versions.js';
 import { COLUMNS } from './organize-ai.js';
 import { Hints } from './hints.js';
+import { uiBundle } from './ui-bundle.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 // トークンのファイルは大きいので、その API だけ広げる(上限は design-tokens.js の TOKEN_LIMITS。JSON の中に入れると伸びる分を見る)
@@ -27,8 +28,12 @@ const MAX_TOKENS_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_GUIDES_BODY_BYTES = 8 * 1024 * 1024;
 
 const UI_DIR = path.join(STUDIO_ROOT, 'src', 'ui');
+// 束ねた画面の枠を出す印。前もって束ねたファイルか、メモリーで束ねたもの(ui-bundle.js)
+const UI_BUNDLE = Symbol('studio.bundle.js');
 const UI_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
+  // 画面の枠(React。src/ui/app/ を esbuild で束ねたもの。ui-bundle.js)。index.html が読み、次に studio.js を読む
+  '/studio.bundle.js': [UI_BUNDLE, 'text/javascript; charset=utf-8'],
   '/studio.js': ['studio.js', 'text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css', 'text/css; charset=utf-8'],
   // 案内の部品(12 の状態と「これは何?」の言葉)。studio.js が読む
@@ -774,7 +779,18 @@ async function sendUiFile(req, res, uiFile, ports) {
     res.end('見つかりません');
     return;
   }
-  const body = await fs.readFile(path.join(UI_DIR, uiFile[0]));
+  // 画面(/)も、束ねた枠を用意できたときだけ出す。用意できないまま空の枠を出さない
+  if (uiFile[0] === UI_BUNDLE || uiFile[0] === 'index.html') {
+    try {
+      await uiBundle();
+    } catch (error) {
+      console.error(error);
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+      res.end('画面の枠を用意できませんでした。Studio を起動したターミナルの表示を確かめてください(npm run build:ui で直ることがあります)');
+      return;
+    }
+  }
+  const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.join(UI_DIR, uiFile[0]));
   res.writeHead(200, {
     'Content-Type': uiFile[1],
     'Content-Security-Policy': uiFile[2] === 'observe' ? observeCsp(ports.preview) : studioCsp(ports.preview),
