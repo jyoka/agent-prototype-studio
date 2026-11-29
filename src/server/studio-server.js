@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { STUDIO_ROOT } from './config.js';
+import { STUDIO_ROOT, bundledModuleDirs } from './config.js';
+import { existsSync } from 'node:fs';
 import { isAllowedHost, tokensEqual } from './security.js';
 import { AgentUnavailableError, RequestError, ReviewRequiredError } from './build-requests.js';
 import { CheckError } from './checks.js';
@@ -30,12 +31,15 @@ const MAX_GUIDES_BODY_BYTES = 8 * 1024 * 1024;
 const UI_DIR = path.join(STUDIO_ROOT, 'src', 'ui');
 // 束ねた画面の枠を出す印。前もって束ねたファイルか、メモリーで束ねたもの(ui-bundle.js)
 const UI_BUNDLE = Symbol('studio.bundle.js');
+// 業務の流れ図(src/ui/app/workflow/)が使う React Flow の見た目。node_modules の中のファイルをそのまま出す(CSP の style-src 'self' のまま)
+const XYFLOW_CSS = bundledModuleDirs().map((dir) => path.join(dir, '@xyflow', 'react', 'dist', 'base.css')).find((file) => existsSync(file)) ?? null;
 const UI_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   // 画面の枠(React。src/ui/app/ を esbuild で束ねたもの。ui-bundle.js)。index.html が読み、次に studio.js を読む
   '/studio.bundle.js': [UI_BUNDLE, 'text/javascript; charset=utf-8'],
   '/studio.js': ['studio.js', 'text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css', 'text/css; charset=utf-8'],
+  '/xyflow.css': [XYFLOW_CSS, 'text/css; charset=utf-8'],
   // 案内の部品(12 の状態と「これは何?」の言葉)。studio.js が読む
   '/guide.js': ['guide.js', 'text/javascript; charset=utf-8'],
   // 観察用の親ページ(src/observer/ が開く)
@@ -788,7 +792,7 @@ export function createStudioHandler({ store, requests, checks, agent, aiSessions
 }
 
 async function sendUiFile(req, res, uiFile, ports) {
-  if (!uiFile || req.method !== 'GET') {
+  if (!uiFile || !uiFile[0] || req.method !== 'GET') {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('見つかりません');
     return;
@@ -804,7 +808,8 @@ async function sendUiFile(req, res, uiFile, ports) {
       return;
     }
   }
-  const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.join(UI_DIR, uiFile[0]));
+  // 絶対パスは node_modules の中のファイル(XYFLOW_CSS)。ほかは src/ui/ の中
+  const body = uiFile[0] === UI_BUNDLE ? await uiBundle() : await fs.readFile(path.isAbsolute(uiFile[0]) ? uiFile[0] : path.join(UI_DIR, uiFile[0]));
   res.writeHead(200, {
     'Content-Type': uiFile[1],
     'Content-Security-Policy': uiFile[2] === 'observe' ? observeCsp(ports.preview) : studioCsp(ports.preview),

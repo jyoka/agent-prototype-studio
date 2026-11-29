@@ -1,6 +1,7 @@
 // 段の道筋(ui-ux-v2.md の 2.2、2.3、10.4)。左に試作品の名前のメニュー、真ん中に 9 つの段、右に保存、素材、表示。
 // 中身(段の名前、印、メニューの一覧)は、まだ studio.js が id とクラスで探して書く(docs/design/react-migration.md の 5 節)
 import { StageRail } from './StageRail.jsx';
+import { OPEN_EVENT } from '../workflow/WorkflowView.jsx';
 
 function ProjectSwitch() {
   return (
@@ -64,6 +65,7 @@ export function TopBar() {
           <span id="connection" className="connection" data-state="checking" hidden></span>
           <span id="save-mark" className="save-mark" hidden>保存していない変更があります</span>
           <button type="button" id="save-now" disabled>保存</button>
+          <button type="button" className="workflow-button" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} aria-label="業務の流れ図"><span className="wide-only">業務の</span>流れ図</button>
           <button type="button" id="materials-button" aria-controls="materials" aria-expanded="false">素材</button>
           <DisplaySwitch />
         </div>

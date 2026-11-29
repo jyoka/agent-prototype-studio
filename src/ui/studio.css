@@ -1654,3 +1654,121 @@ body:not([data-side="show"]) .side > #stage-show { display: none; }
 #quality-table { scroll-margin-top: 2.6rem; }
 .share-awaiting { border-left: 3px solid var(--color-accent); padding-left: var(--space-2); margin: var(--space-2) 0; }
 .share-awaiting h4 { margin: 0 0 0.25rem; }
+
+/* ---------- 業務の流れ図(src/ui/app/workflow/。ADR-0006 の前半) ---------- */
+.workflow-button { white-space: nowrap; }
+/* 狭い窓では「流れ図」だけにし、入りきらなければ上の帯の行を折り返す(横にはみ出さない) */
+@media (max-width: 1023px) {
+  .workflow-button .wide-only { display: none; }
+  .topbar-row { flex-wrap: wrap; }
+}
+.wf-view {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text);
+  --xy-edge-stroke: var(--color-line-strong);
+  --xy-edge-stroke-selected: var(--color-accent);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-handle-background-color: var(--color-line-strong);
+  --xy-background-pattern-dots-color: var(--color-line);
+  --xy-background-color: var(--color-bg);
+  --xy-attribution-background-color: transparent;
+}
+.wf-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface); border-bottom: var(--stroke-hair) solid var(--color-line);
+}
+.wf-toolbar h2 { margin: 0; font-size: var(--text-4); }
+.wf-tabs { display: flex; gap: var(--space-1); }
+.wf-tabs button { border-radius: var(--radius-pill); }
+.wf-tabs button.is-active { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.wf-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; align-items: center; }
+.wf-primary { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.wf-confirmed { color: var(--color-ok); font-weight: var(--weight-bold); }
+.wf-demo { position: relative; }
+.wf-demo-menu {
+  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 5;
+  list-style: none; margin: 0; padding: var(--space-2); min-width: 320px;
+  background: var(--color-surface); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-2);
+}
+.wf-demo-menu button { width: 100%; text-align: left; margin-bottom: var(--space-1); }
+.wf-message { margin: 0; padding: var(--space-2) var(--space-4); background: var(--color-warn-soft); color: var(--color-text); }
+.wf-main { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+.wf-canvas { width: 100%; height: 100%; min-height: 320px; }
+.wf-panel { overflow: auto; background: var(--color-surface); border-left: var(--stroke-hair) solid var(--color-line); }
+.wf-panel-body { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.wf-panel h2 { margin: 0; font-size: var(--text-4); }
+.wf-panel h3 { margin: var(--space-2) 0 0; font-size: var(--text-3); }
+.wf-field { display: grid; gap: var(--space-1); font-size: var(--text-2); }
+.wf-field input, .wf-field textarea, .wf-field select { font: inherit; width: 100%; box-sizing: border-box; }
+.wf-row { display: grid; grid-template-columns: 1fr 96px; gap: var(--space-2); }
+.wf-fills { display: grid; gap: var(--space-1); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-2); }
+.wf-suggested { margin: 0; font-size: var(--text-2); color: var(--color-text-muted); }
+.wf-gap { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-2); background: var(--color-danger-soft); }
+.wf-note { margin: 0; padding: var(--space-2); border-radius: var(--radius-2); background: var(--color-accent-soft); font-size: var(--text-2); }
+.wf-note-guess { background: var(--color-warn-soft); }
+.wf-note button { margin-left: var(--space-2); }
+.wf-muted { color: var(--color-text-muted); font-size: var(--text-2); margin: 0; }
+.wf-quiet { justify-self: start; }
+.wf-danger { justify-self: start; color: var(--color-danger); }
+.wf-counts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-2); }
+.wf-counts dt { color: var(--color-text-muted); }
+.wf-counts dd { margin: 0; }
+.wf-gap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.wf-gap-list li { display: grid; gap: 2px; }
+.wf-link-button { text-align: left; background: none; border: none; padding: 0; color: var(--color-link); text-decoration: underline; cursor: pointer; font: inherit; }
+.wf-footer {
+  display: flex; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-2) var(--space-4);
+  background: var(--color-surface); border-top: var(--stroke-hair) solid var(--color-line); font-size: var(--text-2);
+}
+.wf-empty { flex: 1; padding: var(--space-6); max-width: 720px; }
+.wf-compare { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 0; }
+.wf-compare section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-bottom: var(--stroke-hair) solid var(--color-line); }
+.wf-compare h3 { margin: 0; padding: var(--space-2) var(--space-4); font-size: var(--text-3); background: var(--color-surface); }
+
+/* 帯(スイムレーン)と段のカード */
+.wf-lane { box-sizing: border-box; border-bottom: var(--stroke-hair) solid var(--color-line); background: var(--color-surface); pointer-events: all; }
+.wf-lane:nth-child(even) { background: var(--color-surface-sunken); }
+.wf-lane.is-selected { outline: var(--stroke-mark) solid var(--color-accent); outline-offset: -2px; }
+.wf-lane-label {
+  position: sticky; left: 0; width: 132px; height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: var(--space-3);
+  border-right: var(--stroke-hair) solid var(--color-line);
+}
+.wf-lane-name { font-weight: var(--weight-bold); font-size: var(--text-3); line-height: var(--leading-tight); }
+.wf-lane-kind { font-size: var(--text-1); color: var(--color-text-muted); }
+.wf-lane-external .wf-lane-label { border-left: 4px solid var(--actor-product); }
+.wf-lane-team .wf-lane-label { border-left: 4px solid var(--actor-maker); }
+.wf-lane-person .wf-lane-label { border-left: 4px solid var(--actor-you); }
+.wf-lane-system .wf-lane-label { border-left: 4px solid var(--actor-gate); }
+.wf-step {
+  box-sizing: border-box; padding: var(--space-2) var(--space-3);
+  background: var(--color-surface); color: var(--color-text);
+  border: var(--stroke-hair) solid var(--color-line-strong); border-radius: var(--radius-2);
+  font-size: var(--text-2); line-height: var(--leading-tight);
+}
+.wf-step.is-selected { outline: var(--stroke-focus) solid var(--color-focus); outline-offset: 2px; }
+.wf-step.is-guess { border-style: dashed; }
+.wf-step.has-gap { border-color: var(--color-danger); border-width: var(--stroke-mark); }
+.wf-step.change-new { border-color: var(--color-ok); border-width: var(--stroke-mark); background: var(--color-ok-soft); }
+.wf-step.change-changed { border-color: var(--color-accent); border-width: var(--stroke-mark); background: var(--color-accent-soft); }
+.wf-step-title { font-weight: var(--weight-bold); margin: 2px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wf-step-badges, .wf-step-meta { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.wf-step-meta { color: var(--color-text-muted); font-size: var(--text-1); }
+.wf-badge { font-size: var(--text-1); padding: 0 var(--space-1); border-radius: var(--radius-1); background: var(--color-surface-sunken); }
+.wf-badge-guess { background: var(--color-warn-soft); color: var(--color-warn); }
+.wf-badge-gap { background: var(--color-danger-soft); color: var(--color-danger); }
+.wf-badge-new { background: var(--color-ok-soft); color: var(--color-ok); }
+.wf-badge-changed, .wf-badge-fill { background: var(--color-accent-soft); color: var(--color-accent); }
+.wf-chip { padding: 0 var(--space-1); border: var(--stroke-hair) solid var(--color-line); border-radius: var(--radius-1); }
+.react-flow__edge.wf-link-manual path.react-flow__edge-path,
+.react-flow__edge.wf-link-file path.react-flow__edge-path,
+.react-flow__edge.wf-link-email path.react-flow__edge-path { stroke-dasharray: 6 4; }
+.react-flow__edge.wf-link-auto path.react-flow__edge-path { stroke: var(--color-ok); }
+.react-flow__edge-textbg { fill: var(--color-surface); }
+.react-flow__edge-text { fill: var(--color-text-muted); font-size: 11px; }
+.react-flow__controls-button { background: var(--color-surface); color: var(--color-text); border-color: var(--color-line); }
+@media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none; } }
+:root[data-motion="off"] .react-flow__edge.animated path { animation: none; }

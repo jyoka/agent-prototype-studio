@@ -5,6 +5,7 @@ import { MechanismDrawer } from './MechanismDrawer.jsx';
 import { NextBand } from './NextBand.jsx';
 import { NowLine } from './NowLine.jsx';
 import { TopBar } from './TopBar.jsx';
+import { WorkflowView } from '../workflow/WorkflowView.jsx';
 
 export function StudioFrame() {
   return (
@@ -21,6 +22,8 @@ export function StudioFrame() {
       <NextBand />
       {/* 結果の帯のスクリーンショットを大きく見る */}
       <LegacyMount as="dialog" template="legacy-shot-dialog" id="shot-dialog" className="shot-dialog" aria-labelledby="shot-dialog-caption" />
+      {/* 業務の流れ図(ADR-0006 の前半)。上の帯の「業務の流れ図」で開く。React だけで描く画面 */}
+      <WorkflowView />
     </>
   );
 }
