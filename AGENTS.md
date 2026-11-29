@@ -11,7 +11,7 @@
 | AI の作りを見せて、人が承認する | [docs/design/ai-architecture-review.md](docs/design/ai-architecture-review.md)、[ADR 0005](docs/adr/0005-ai-architecture-review.md)(案) |
 | 何を作るか | [docs/prd.md](docs/prd.md)(最後の「PRD の後に決めたこと」が正) |
 | 全体の部品とデータの流れ | [docs/architecture/hld.md](docs/architecture/hld.md) |
-| これからの技術の作り(動き続けるワークフロー、PC の app、同時編集、つなぎ) | [docs/adr/0006-tech-stack-for-running-workflows.md](docs/adr/0006-tech-stack-for-running-workflows.md)(案。採るまでは ADR 0001 と 0004 が今のまま効く) |
+| これからの技術の作り(動き続けるワークフロー、PC の app、同時編集、つなぎ) | [docs/adr/0006-tech-stack-for-running-workflows.md](docs/adr/0006-tech-stack-for-running-workflows.md)(前半の聞き取りから業務の流れ図、見せるまでは採用。後半の動かす土台は案。後半を採るまでは ADR 0001 と 0004 が今のまま効く) |
 | なぜこの作りなのか(隔離、作る AI の起動) | [docs/adr/0001-local-runtime-and-isolation.md](docs/adr/0001-local-runtime-and-isolation.md) |
 | これからの画面(UI/UX の作り直し) | [docs/design/ui-ux-v2.md](docs/design/ui-ux-v2.md)(設計の正)、[docs/design/inception-deck.md](docs/design/inception-deck.md)(運営者のデッキの写し)。前の設計 [ux-redesign.md](docs/design/ux-redesign.md) は置き換わった |
 | 利用者の流れと、これからのカード | [docs/design/user-journey.md](docs/design/user-journey.md)、[docs/design/design-materials.md](docs/design/design-materials.md)(案。決めたことは各文書の「決めたこと」) |
