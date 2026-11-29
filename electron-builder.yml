@@ -1,0 +1,38 @@
+# デスクトップアプリの束ね方(npm run app:build。docs/desktop-app.md)。
+# 署名、公証(notarization)、自動の更新はまだしない。署名のない版を作る
+appId: com.jyoka.livebuild
+productName: LiveBuild
+# 実行ファイルの名前(package.json の name は @ と / を含むので使えない)
+executableName: livebuild
+# アプリの入口。npm のパッケージ(package.json の bin)には入れないので、ここでだけ指す
+extraMetadata:
+  main: electron/main.js
+  # Linux の窓とランチャーの項目を結びつける名前
+  desktopName: livebuild.desktop
+directories:
+  output: dist/app
+# サーバーは自分のフォルダーの中のスクリプト(偽の claude、MCP のサーバー)と esbuild を子として動かす。
+# asar の中のファイルは子のプロセスから動かせないので、asar にしない
+asar: false
+files:
+  - package.json
+  - electron/**
+  - bin/**
+  - src/**
+  - dist/ui/**
+  - materials/**
+  - samples/**
+  - "!samples/*/.studio/**"
+linux:
+  target: AppImage
+  category: Development
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  # 署名しない(次の手順。docs/desktop-app.md)
+  identity: null
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
