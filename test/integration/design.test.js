@@ -384,7 +384,7 @@ test('データの段: AI の案の崩れた形を Studio が整え、整理の�
   assert.equal(data.options[1].recommended, true);
   const [first] = data.options;
   // 先のないつながりと自分へのつながりを捨て、重なる項目と番号の名前の項目を捨て、記録らしい例を捨てる
-  assert.deepEqual(first.links, [{ from: '偽の店', to: '偽の注文', label: '受ける' }]);
+  assert.deepEqual(first.links, [{ from: '偽の店', to: '偽の注文', label: '受ける', kind: 'one-to-many' }]);
   const shop = first.entities.find((entity) => entity.name === '偽の店');
   assert.deepEqual(shop.fields.map((field) => field.name), ['番号', '名前']);
   assert.deepEqual(shop.fields[1].examples, ['偽の店 A']);

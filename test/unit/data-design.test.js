@@ -61,7 +61,7 @@ test('形を整える: 先のないつながり、自分へのつながり、重
   assert.deepEqual(option.entities.map((entity) => entity.name), ['お届け先', '荷物']);
   assert.deepEqual(option.entities[0].fields.map((field) => [field.name, field.kind]), [[KEY_FIELD, 'key'], ['地区', 'text']]);
   assert.deepEqual(option.entities[1].fields.map((field) => [field.name, field.kind]), [[KEY_FIELD, 'key'], ['お届け先の番号', 'link'], ['状態', 'choice'], ['中身', 'text']]);
-  assert.deepEqual(option.links, [{ from: 'お届け先', to: '荷物', label: '受け取る' }]);
+  assert.deepEqual(option.links, [{ from: 'お届け先', to: '荷物', label: '受け取る', kind: 'one-to-many' }]);
 });
 
 test('形を整える: 案に載っていない整理の板のデータの欄は、Studio が「聞いたことのメモ」に足す。記録らしい例は捨てる', () => {

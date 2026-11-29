@@ -330,11 +330,22 @@ test('目的の文書、設計の決定と理由、質の見直し、AI 構成�
     expect(await fs.readFile(path.join(other, 'materials', 'default', 'licenses', 'radix-ui-themes.txt'), 'utf8')).toMatch(/MIT/);
     // 確かめていないこと(費用と待ち時間はお試しの AI では測れない)
     expect(readme).toMatch(/## 確かめていないこと\n[\s\S]*- 費用: まだ見ていない/);
+    // 7. データ設計の表を作る文(PostgreSQL の DDL)と ER 図(Mermaid)。ファイルと README の両方に同じ文が入る(data-platform.md の D3)
+    const sql = await fs.readFile(path.join(other, 'database', 'schema.postgresql.sql'), 'utf8');
+    const er = await fs.readFile(path.join(other, 'database', 'er.mmd'), 'utf8');
+    expect(sql).toMatch(/^CREATE TABLE [a-z_][a-z0-9_]* \($/m);
+    expect(sql).toContain('PRIMARY KEY');
+    expect(er.startsWith('erDiagram\n')).toBe(true);
+    expect(readme).toContain(`#### 表を作る文(DDL、PostgreSQL)`);
+    expect(readme).toContain(`\`\`\`sql\n${sql}\`\`\``);
+    expect(readme).toContain(`\`\`\`mermaid\n${er}\`\`\``);
 
     const manifest = JSON.parse(await fs.readFile(path.join(other, 'handoff.json'), 'utf8'));
     expect(manifest.formatVersion).toBe(4);
     expect(manifest.review.record.approvals.composition.by[0].digest).toBe(manifest.review.record.fingerprint.items.composition.digest);
     expect(manifest.review.record.evidence.status).toBe('mock');
+    expect(manifest.dataDesign.ddl).toMatchObject({ dialect: 'postgresql', file: 'database/schema.postgresql.sql', text: sql });
+    expect(manifest.dataDesign.er).toMatchObject({ format: 'mermaid', file: 'database/er.mmd', text: er });
   } finally {
     await fs.rm(other, { recursive: true, force: true });
   }
