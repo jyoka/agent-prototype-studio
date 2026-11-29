@@ -10,6 +10,7 @@ Studio の画面を、手で DOM を組む書き方(`src/ui/studio.js`)から Re
 
 - 画面の枠は React が描きます。段の道筋、今の行、作業台の入れ物、次の一手の帯、仕組みの引き出しです(`src/ui/app/frame/`)
 - 作業台の中身と素材の引き出しは、まだ前からの画面です。`index.html` の `<template>` に置き、枠が描いたときに決まった場所へ移します
+- 業務の流れ図(`src/ui/app/workflow/`)は、初めから React だけで作った最初の画面です。前からの画面のコードも `<template>` も使いません(5.1 節)
 - 枠は前もって束ねます。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` を作り、サーバーがそれを `/studio.bundle.js` で出します。`npm pack` と E2E は、先に束ねます(3 節。運営者が 2026-11-29 に決めた)
 - ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、サーバーが起動の後にメモリーで束ねます(開発用)
 - `index.html` は、束ねた script の次に前からの `/studio.js` を読みます。枠を描き終えてから動きます。`studio.js` は変えていません
@@ -58,7 +59,7 @@ flowchart LR
 | 開発用の道 | ファイルがないとき(clone したばかり)と、`STUDIO_UI_DEV=1` のときだけ、起動のときにメモリーで束ねる。ファイルには書かない |
 | どちらの道か | 起動のときにターミナルに出す(`画面: 前もって束ねたファイルを使います` か `画面: src/ui/app/ をメモリーで束ねました`)。ファイルが `src/ui/app/` より古ければ、それも出す |
 | 失敗したら | ファイルがなく、束ねるのにも失敗したら、起動のときに理由をターミナルに出す。`/` と `/studio.bundle.js` は、空の枠を出さずに 500 と理由の文を返す。次に頼まれたときに、もう一度束ねる |
-| 形 | 1 つの ES module、minify、React は本番用(`process.env.NODE_ENV` は `production`)。source map は付けない。今は 230 KB ほどで、束ねるのは 0.1 秒かからない |
+| 形 | 1 つの ES module、minify、React は本番用(`process.env.NODE_ENV` は `production`)。source map は付けない。業務の流れ図と React Flow が入って、今は 480 KB ほど(2026-11-29 に測った)。束ねるのは 0.1 秒かからない |
 
 開発のときの流れは次のとおりです。
 
@@ -92,6 +93,14 @@ src/ui/
       NextBand.jsx      次の一手の帯
       MechanismDrawer.jsx 仕組みの引き出し
       LegacyMount.jsx   前からの画面を枠の中に置く
+    workflow/           業務の流れ図(React だけの画面。5.1 節)
+      WorkflowView.jsx  画面の全体。タブ、ボタン、直したものを順にサーバーへ置く
+      MapCanvas.jsx     帯と段とつなぎの図(React Flow)
+      Panel.jsx         右の欄。段、帯、つなぎ、穴を直す
+      model.js          図を直す関数(React に依存しない)
+      Present.jsx、present.js  見せる(4 つの場面)
+      Summary.jsx、summary.js  まとめを書き出す(印刷と Markdown)
+      api.js            流れ図の API を呼ぶ(トークンを付ける)
 scripts/build-ui.js     npm run build:ui。dist/ui/studio.bundle.js に束ねる
 src/server/ui-bundle.js 束ねたファイルを読む(なければメモリーで束ねる)。studio-server.js が /studio.bundle.js で出す
 dist/ui/                束ねたもの。git に入れず、npm pack で配る
@@ -108,6 +117,19 @@ dist/ui/                束ねたもの。git に入れず、npm pack で配る
 3. **id とクラスは変えない。** E2E(`test/e2e/*.spec.js`)と `studio.js` の両方が使う。DOM の形を変えないといけないときは、同じカードで spec を直す
 
 `test/unit/ui-frame.test.js` が、`studio.js` が `$('…')` で探す id が、枠か `<template>` に 1 つずつあることを確かめます。
+
+### 5.1 React だけで作った画面: 業務の流れ図
+
+業務の流れ図([ADR 0006 の前半](../adr/0006-tech-stack-for-running-workflows.md#前半-聞き取りから業務の流れ図へ採用))は、前からの画面を移したのではなく、初めから React で作りました。上の 3 つの決まりの外にあります。
+
+- `StudioFrame` が `WorkflowView` を描きます。`<template>` にも `studio.js` にも、この画面の要素はありません
+- 開くのは上の帯の「業務の流れ図」のボタン(`TopBar.jsx`)です。ボタンは window の `studio:workflow-open` の出来事を出し、`WorkflowView` が受けて開きます
+- どの試作品かは、`studio.js` が `body` の `data-workflow-project` に書いた id を読みます。前からの画面から React の画面へ渡すのは、この 1 つだけです
+- 状態は `WorkflowView` が自分で持ちます(`useState`)。下の 6 節の store は、まだ作っていません。サーバーの呼び出しは `workflow/api.js` で、トークンは `studio.js` が `sessionStorage` に置いたものを使います
+- 図は React Flow(`@xyflow/react`)で描きます。見た目の CSS は、束に入れずに `/xyflow.css` で出します(`studio-server.js`。CSP の `style-src 'self'` のまま)。React Flow の名前の表示(attribution)は消しません
+- 図を直す関数、見せる場面、まとめの中身は React に依存しないファイルに置き、単体のテストで確かめます(`test/unit/workflow-ui-model.test.js`、`workflow-present.test.js`、`workflow-summary.test.js`)。画面は E2E で確かめます(`test/e2e/workflow-map.spec.js`、`workflow-present.spec.js`、`workflow-summary.spec.js`)
+
+これからの画面も、移すのではなく新しく作るときは、この形に合わせます。
 
 ## 6. 状態の持ち方
 

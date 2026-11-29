@@ -4,7 +4,7 @@ Prototype Studio が何でできていて、データがどこを流れるかの
 
 - なぜこの作りなのか(隔離の 3 つの層、作る AI の起動のしかた)は [ADR 0001](../adr/0001-local-runtime-and-isolation.md) に書きます。ここでは繰り返しません
 - 画面の作り直しの設計は [docs/design/ui-ux-v2.md](../design/ui-ux-v2.md) にあります(前の [ux-redesign.md](../design/ux-redesign.md) に置き換わった)。この HLD は、今の画面のまま書いています
-- 画面を React に移す計画は [docs/design/react-migration.md](../design/react-migration.md) にあります。今は枠だけが React です
+- 画面を React に移す計画は [docs/design/react-migration.md](../design/react-migration.md) にあります。今は、枠と業務の流れ図が React です
 - 目的と範囲の元は [PRD](../prd.md) です
 - 関数、ファイルの形式、守る約束を書く LLD は、まだありません。harness の作り直し(#293)の後で作ります
 
@@ -53,7 +53,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph browser["ブラウザ"]
-        ui["Studio の画面<br/>src/ui/app/(React の枠)、src/ui/studio.js"]
+        ui["Studio の画面<br/>src/ui/app/(React の枠と業務の流れ図)、src/ui/studio.js"]
         frame["試作品の iframe(sandbox、CSP)<br/>ビルドした app/ と src/runtime/runtime.js<br/>(会話の枠 studio-talk も同じ束に入る)"]
     end
 
@@ -79,6 +79,7 @@ flowchart TB
         handoff["引き継ぎの書き出し<br/>handoff.js、handoff-decisions.js、data-export.js"]
         intent["目的の聞き出しと目的の文書<br/>intent.js、intent-ai.js"]
         organize["ヒアリングの整理<br/>organize.js、organize-ai.js"]
+        workflow["業務の流れ図<br/>workflow-map.js、workflow-map-ai.js、demo-hearings.js"]
         meeting["会の始めとお客さんのデータ<br/>meeting.js"]
         design["設計の案内<br/>design.js、design-ai.js、data-design.js、data-shelf.js、review/options.json"]
         review["AI 構成の審査と AI 構成書<br/>review.js、architecture.js"]
@@ -133,6 +134,10 @@ flowchart TB
     share -- "読み書き(.studio/share.json)" --> dotstudio
     share -- "外へつなぐ(暗号文だけ)" --> relayServer
     organize -- "整理する AI(道具なし、cwd は空のフォルダー)" --> cli
+    api --> workflow
+    workflow -- "整理の板の要点と項目を読む" --> organize
+    workflow -- "読み書き(.studio/workflow-map.json)" --> dotstudio
+    workflow -- "流れ図を描く AI(道具なし、cwd は空のフォルダー)" --> cli
     api --> design
     design -- "読み書き(.studio/design.json)" --> dotstudio
     design -- "案を出す AI(道具なし、cwd は空のフォルダー)" --> cli
@@ -216,6 +221,7 @@ flowchart TB
 | Studio の API と画面 | `src/server/studio-server.js`、`src/server/security.js` | `/api/projects/...`、`/api/real-ai`、`/api/first-steps`、`/api/hints` の API と、`src/ui/` の画面を出す。Host、Origin、トークンを確かめる。画面は、どの段でも同じ枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し。[ui-ux-v2.md の 2.2](../design/ui-ux-v2.md#22-画面の枠))で、作業台だけが入れ替わる。枠の形は React が描く(`src/ui/app/frame/`。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` に束ね、`src/server/ui-bundle.js` がそれを `/studio.bundle.js` で出す。`npm pack` の `prepack` と E2E の前にも束ねる。ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、起動の後にメモリーで束ねる。束ねた枠を用意できなければ、`/` は空の枠を出さずに 500 を返す)。`index.html` は束ねた script の次に `/studio.js` を読み(module の script は書いた順に動く)、作業台の中身(`index.html` の `<template>`)は枠の `LegacyMount` が置く。枠の文と状態は `src/ui/studio.js` の `renderFrame` が書き、次の一手のボタンは作業台のボタンを帯に移して出す。React への移行の計画は [react-migration.md](../design/react-migration.md)。案内の言葉(12 の状態の印と 3 つの文、「これは何?」の 3 つの問い。[ui-ux-v2.md の 5 節](../design/ui-ux-v2.md#5-案内の設計))は `src/ui/guide.js` にまとめ、`studio.js` が読む |
 | 最初の一歩の進み方 | `src/server/first-steps.js` | 3 つの手順(試す → 言葉で直す → 直った結果を試す)の進み方と、案内を閉じたことを、メモリーにだけ持つ(起動し直すと消える)。1 番と 3 番は `ai/messages` と `ai/retry` の成功(AI のない試作品は、画面が送る `POST /api/first-steps` の `touched`)で進む。2 番は、作る run の状態(`BuildRequests.statuses`)が `passed`、`fixed`、`unverified` のどれかなら済み。`/api/projects` の試作品ごとの `firstSteps` と、全体の `firstSteps.dismissed` で返す |
 | 「その場で」の 1 行を覚えた回数 | `src/server/hints.js` | 欄の中の案内の 1 行(`.hint`、ui-ux-v2.md の 5.1)を、操作の種類ごとに 2 回したら出さないための回数。Studio のデータの置き場の `hints.json` に置く(利用者ごと。試作品のフォルダーには入れない)。中身は種類と回数だけ。`GET /api/hints` で読み、`POST /api/hints` の `{ seen }` で 1 回足し、`{ reset: true }`(表示のメニューの「案内をもう一度出す」)で全部を戻す |
+| 業務の流れ図 | `src/server/workflow-map.js`、`src/server/workflow-map-ai.js`、`src/server/demo-hearings.js`、`src/ui/app/workflow/` | `/api/projects/<id>/workflow`(GET は図と数。`draft` は聞き取りから描く、`save` は人が直した図を置く、`future` はこれからの図を作る、`confirm` は「この流れで合っている」、`cancel` は描くのを止める)。上の帯の「業務の流れ図」で開く画面が使う。図の正はデータで、帯、段、つなぎ、穴を `.studio/workflow-map.json` に持つ。今の図とこれからの図は同じ形の 2 つの版。流れ図を描く AI(`workflow-map-ai.js`)は、整理する AI と同じ起動の形(`structured-ai.js`)の別の役。架空のヒアリング 3 つ(`demo-hearings.js`)は、画面が整理の板の要点として足す。画面は React だけで描き、図は React Flow(`@xyflow/react`)。見た目の CSS は `node_modules` の中のファイルを `/xyflow.css` でそのまま出す(CSP の `style-src 'self'` のまま)。下の「業務の流れ図」 |
 | 会の始めとお客さんのデータ | `src/server/meeting.js` | `/api/meetings` と `/api/projects/<id>/meeting` で、会を用意し、同意と消す日を `.studio/meeting.json` に持つ。同意の前は AI を呼ぶ口を止める。`erase` で試作品、版、run、引き継ぎの書き出し、メモリーを消す。下の「会の始めとお客さんのデータ」 |
 | 人の「確かめる」 | `src/server/checks.js` | `/api/projects/<id>/checks` で、表示中の試作品を自動で確かめる(P27)。`index.js` の `observeShown` を通して観察の入口を `shown` で呼び、結果を作る run の関門 G5、G6 と同じ形(`launchGate`、`scenarioGate`)にまとめる。作る run、ビルド、版の操作の間は 409(`ProjectStore.claimCheck`)。試作品の中の AI の既定はお試しで、本物は同意の後だけ(`AiSessions.observationConnection`)。確かめの一覧はメモリーにだけ置く |
 | 作るループの証拠 | `src/server/evidence.js` | `/api/projects/<id>/evidence` で、終わった run と人の「確かめる」ごとに証拠が古いか(`stale`)を返す。run が確かめた `app/` の指紋(`run.appDigest`)と、今の `app/` の指紋を比べて決める。`/api/projects/<id>/evidence/screenshot?file=` で、結果の帯のスクリーンショットを返す。読むのは `.studio/runs/`、`.studio/observations/`、`.studio/fix-records/` の中の PNG だけで、シンボリックリンクで外を指していても読まない。ほかの API と同じくトークンを要る |
@@ -292,6 +298,41 @@ sequenceDiagram
   F->>S: 「作る AI に送る」を押す
   S->>S: 列に並べ、作る AI に渡す
 ```
+
+### 業務の流れ図(聞き取りから、今とこれからの流れへ)
+
+上の帯の「業務の流れ図」を押すと、React の画面(`src/ui/app/workflow/WorkflowView.jsx`)が開きます。どの試作品かは、前からの画面(`studio.js`)が `body` の `data-workflow-project` に書いたものを読みます。API はほかの画面と同じトークンで呼びます(`api.js`)。
+
+1. 「聞き取りから描く」で `draft` を呼びます。`ProjectWorkflows.draft` は、整理の板(`organize.js` のメモリーの板)の要点と項目を、流れ図を描く AI に渡します。本物の AI のときは同意(用途 `workflow`)を確かめ、会の試作品では同意の前は呼びません(`talkGate`、`thinkingAiMode`)
+2. `applyDrafted` が返事を図にします。形に合わないもの、帯のない段、ない段を指すつなぎと穴、記録らしいもの(`findRecords`)は捨てます。id は Studio が付け直します。「推測」の印は、元の要点を指さない段に Studio が付けます(`isGuess`)。AI の返事では消せず、人が確かめるか直すと外れます
+3. 人が直すと、画面はすぐ描き、順に `save` を送ります。読んでいた版(`rev`)と違えば 409(`stale-map`)で断り、画面は読み直します。`checkMap` と `checkGaps` は、合わないものを黙って捨てずに断ります
+4. 穴の埋め方は人が選びます。AI が出すのは案(`suggested`)だけです。`future` は、今の図と選んだ埋め方から `makeFuture` がこれからの図を作ります。新しい AI エージェントの段には、元の帯に人が確かめて承認する段を足します(原則 11)
+5. `confirm` だけが「確かめた」の印を付けます。図を変えると外れます
+6. 「見せる」と「まとめを書き出す」は画面の中だけで動きます(`present.js`、`summary.js`)。サーバーには何も足しません。PDF はブラウザの印刷、Markdown は画面がファイルを作って保存します
+
+```mermaid
+sequenceDiagram
+  actor P as 操作役
+  participant V as 業務の流れ図の画面(React)
+  participant W as workflow-map.js
+  participant O as 整理の板(organize.js)
+  participant A as 流れ図を描く AI
+  P->>V: 「聞き取りから描く」
+  V->>W: POST workflow/draft
+  W->>O: 要点と項目を読む
+  W->>A: 要点と項目(道具なし)
+  A-->>W: 帯、段、つなぎ、穴の案
+  W->>W: 形と記録を確かめ、推測の印を付けて保存
+  W-->>V: 図
+  P->>V: 直す、埋め方を選ぶ
+  V->>W: POST workflow/save(rev)
+  P->>V: 「埋め方からこれからの図を作る」
+  V->>W: POST workflow/future(rev)
+  P->>V: 「この流れで合っている」
+  V->>W: POST workflow/confirm(rev)
+```
+
+図は版、引き継ぎ、会の終わりの成果物、その場の共有には、まだ入りません。デスクトップアプリ(`electron/`)は、同じサーバーと同じ画面を窓で開くだけで、流れ図のための口はありません([desktop-app.md](../desktop-app.md))。
 
 ### 設計の案内(6 つの段)
 
@@ -444,6 +485,7 @@ Claude Code の接続も、抽出と言い方の 2 種の呼び出し(`claude -p
 | `projects/<id>/.studio/handoff-notes.json` | 引き継ぎのメモ | Studio |
 | `projects/<id>/.studio/intent.json` | 目的の文書。1 文、聞き方の深さ、問いと答え、文書、推測で埋めた項目、決めた時刻か飛ばした時刻 | Studio(作る AI と聞き出す AI は書けない) |
 | `projects/<id>/.studio/organize.json` | 整理の板。要点、5 つの欄の項目と元の要点、聞くこと、人が消したもの、確かめた時刻 | Studio(作る AI と整理する AI は書けない) |
+| `projects/<id>/.studio/workflow-map.json` | 業務の流れ図。今の図とこれからの図(帯、段、つなぎ)、穴と埋め方、版の番号(`rev`)、確かめた時刻 | Studio(作る AI と流れ図を描く AI は書けない) |
 | `projects/<id>/.studio/design.json` | 設計の案内。6 つの段の案(データ設計を含む。データの案は形 2)、選んだ案、捨てた案、理由、場面の一覧、Studio が書いたファイルの指紋、決めた時刻か飛ばした時刻 | Studio(作る AI と案を出す AI は書けない) |
 | `projects/<id>/.studio/reviews/<審査の ID>/architecture.json`、`files/`、`current.json`、`skipped.json` | AI 構成書。4 つの審査の中身、場面の指紋、項目ごとの指紋、承認した人と時刻と指紋、承認の時刻、関門 GA で止めた印。`files/` は承認した構成のファイルの写し。前の審査は消さない | Studio(作る AI は書けない) |
 | `projects/<id>/.studio/project.json` の `review` | 審査が要るか(`required`)、飛ばしたか(`skipped`)。書いていない試作品は審査なし | Studio |
@@ -471,6 +513,7 @@ Studio のコードの置き場(clone したフォルダーか、npm のパッ�
 | Claude Code の CLI(聞き出す AI) | はじめの画面で同意した後、1 文か 1 つの答えを送るたび。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 90 秒、$0.1 まで。1 文か 1 つの答えで 2 回まで。問いの数は深さごとに 2、4、7 まで |
 | Claude Code の CLI(整理する AI) | 整理の板で同意した後、「整理する」を押すたび。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 120 秒、$0.3 まで。1 回押して 2 回まで |
 | Claude Code の CLI(案を出す AI) | 設計の案内で同意した後、「案を作る」か「案を作り直す」を押すたび。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 120 秒、$0.3 まで(仮。実モデルでは測っていない)。1 回押して 2 回まで |
+| Claude Code の CLI(流れ図を描く AI) | 業務の流れ図で「聞き取りから描く」か「架空のヒアリングで試す」を押すたび(本物の AI のときは同意の後)。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 180 秒、$0.4 まで(仮。実モデルでは測っていない)。1 回押して 2 回まで |
 | 中継のサーバー | `STUDIO_RELAY_URL` を決めて「共有を始める」を押した試作品だけ。包んだ写しを置くのと、参加者の書き込みを受け取る | なし。モデルを呼ばない。手元(テストの中)で起こす。外のサービスは契約していない |
 | Playwright の Chromium(観察器) | 観察するとき。`npm run install:chromium`(パッケージから入れたときは `prototype-studio install-browser`)で入れたもの | なし。モデルを呼ばない。AI の要求は、呼ぶ側が渡す関数に渡す |
 | Claude Code の CLI(プロダクト内 AI) | 画面で同意して切り替えたとき。`STUDIO_ALLOW_CLAUDE_CODE=0` では選べない | 同上。1 ターンは抽出と言い方の 2 種の呼び出し。1 回の呼び出しは 90 秒、$0.1 まで。上限は下の 3 つ |
@@ -495,5 +538,6 @@ Studio のコードの置き場(clone したフォルダーか、npm のパッ�
 - [ADR 0003: エージェントの構成を模擬する基盤](../adr/0003-agent-simulation.md)(案。作ったのは構成の形の検査と構成 B の読み替え(sim-1)だけ。設計は [agent-simulation.md](../design/agent-simulation.md))
 - [ADR 0004: 共有の場と、お客さんのデータ](../adr/0004-shared-session-and-customer-data.md)(段 1 と段 2 を採用。段 2 は文書の同時編集(task 429)と、招待の役、コメント、承認(task 430)を作った。参加者の画面の試作品と会の鍵の作り直しはまだ)
 - [ADR 0005: AI の作りを見せて、人が承認する](../adr/0005-ai-architecture-review.md)(案。審査の画面、AI 構成書、関門 GA は task 422 で作った。設計は [ai-architecture-review.md](../design/ai-architecture-review.md))
+- [ADR 0006: 動き続けるワークフローのための技術の作り](../adr/0006-tech-stack-for-running-workflows.md)(前半の聞き取りから業務の流れ図、見せるまでは採用して作った。後半の動かす土台は案)
 - [初見で分かる画面の設計](../design/ux-redesign.md)
 - [引き継ぎの形](../handoff.md)
