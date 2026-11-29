@@ -4,7 +4,9 @@ import { buildStructuredArgs, createStructuredAi } from './structured-ai.js';
 // 設計の案を出す AI(docs/design/user-journey.md の J2)。聞き出す AI、整理する AI と同じ決め方の別の役で、起動の形は structured-ai.js。
 // 道具を渡さないので、ファイルは読み書きできない。返すのは案の文とおすすめだけで、ファイルの名前と「決めた」の印を書く口はない。
 // 案の文を書くのは問題、使う人、場面、データの 4 段。構成と画面の選択肢は Studio のデータで、AI はどれを勧めるかとその理由だけを返す。
-// データの段は名前、項目、例、つながり、元にした整理の板の項目だけを返す。番号(主キー)とつながりの番号は Studio が付ける(data-design.js)。
+// データの段は名前、項目、例、つながり、元にした整理の板の項目と、形 2 の会の中の語(必ず入るか、重ならないか、選ぶものの候補、
+// つながりの種類)と英語の名前の下書きを返す(docs/design/data-platform.md の D2)。番号(主キー)、つながりの番号、多対多の間の表は
+// Studio が付け、英語の名前の重なりと予約語も Studio が直す(data-design.js)。
 
 export const DESIGN_AI_LIMITS = {
   timeoutMs: 120_000,
@@ -37,8 +39,12 @@ const textOptions = {
 };
 
 const itemIds = { type: 'array', items: { type: 'string', maxLength: 20 }, maxItems: 20 };
+// まだ決めていないなら null(会の中で人に聞く)
+const yesNo = { type: ['boolean', 'null'] };
+// 英語の名前の下書き(物理名)。形と重なりは Studio が整える
+const physical = { type: ['string', 'null'], maxLength: 63 };
 
-// データの段の案(K2)。覚えておくもの、項目、つながり
+// データの段の案(K2、形 2)。覚えておくもの、項目、つながり
 const dataOptions = {
   type: 'object',
   properties: {
@@ -61,6 +67,9 @@ const dataOptions = {
                 about: text(100),
                 writer: text(40),
                 sources: itemIds,
+                physical,
+                // 項目の組で重ならないもの(2 つ以上の項目の名前)。項目 1 つなら項目の unique に書く
+                unique: { type: 'array', maxItems: 4, items: { type: 'array', minItems: 2, maxItems: 4, items: text(30) } },
                 fields: {
                   type: 'array',
                   maxItems: 11,
@@ -71,13 +80,17 @@ const dataOptions = {
                       kind: { type: 'string', enum: ['text', 'number', 'date', 'choice'] },
                       examples: { type: 'array', items: text(40), maxItems: 5 },
                       sources: itemIds,
+                      required: yesNo,
+                      unique: yesNo,
+                      choices: { type: 'array', items: text(40), maxItems: 20 },
+                      physical,
                     },
-                    required: ['name', 'kind', 'examples', 'sources'],
+                    required: ['name', 'kind', 'examples', 'sources', 'required', 'unique', 'choices', 'physical'],
                     additionalProperties: false,
                   },
                 },
               },
-              required: ['name', 'about', 'writer', 'sources', 'fields'],
+              required: ['name', 'about', 'writer', 'sources', 'physical', 'unique', 'fields'],
               additionalProperties: false,
             },
           },
@@ -86,8 +99,8 @@ const dataOptions = {
             maxItems: 12,
             items: {
               type: 'object',
-              properties: { from: text(30), to: text(30), label: text(20) },
-              required: ['from', 'to', 'label'],
+              properties: { from: text(30), to: text(30), label: text(20), kind: { type: 'string', enum: ['one-to-many', 'many-to-many'] } },
+              required: ['from', 'to', 'label', 'kind'],
               additionalProperties: false,
             },
           },
@@ -163,7 +176,11 @@ export const DESIGN_SYSTEM_PROMPT = [
   '- problem、users: 違いのはっきりした案を 2 つか 3 つ出す。title は短い名前、detail は中身、reason はなぜ勧めるか、または何と引き換えかを 1 文で書く',
   '- scenes: 場面の組の案を 2 つか 3 つ出す。scenes の text は、使う人が実際に言いそうな 1 文にする。category は normal(うまくいく)、unknown(AI が分からない)、refuse(断る)、slow(返事が遅い)、human(人に渡す)のどれか',
   '- scenes の案には、どの案にも unknown、refuse、slow を 1 つずつ以上入れる',
-  '- data: 試作品が覚えておくもの(表)の案を 2 つか 3 つ出す。entities は覚えておくもの、fields はその項目、links は「1 つの from に、いくつもの to」のつながり。名前は日常の言葉で、お客さんの言葉に合わせる',
+  '- data: 試作品が覚えておくもの(表)の案を 2 つか 3 つ出す。entities は覚えておくもの、fields はその項目、links はつながり。名前は日常の言葉で、お客さんの言葉に合わせる',
+  '- data の links の kind: one-to-many は「1 つの from に、いくつもの to」。many-to-many は「いくつもの from と、いくつもの to」で、間の表は Studio が足すので entities に書かない',
+  '- data の fields の required は必ず入るなら true、空でもよいなら false、材料から分からなければ null。unique は値が重ならないなら true、重なってよいなら false、分からなければ null。分からないことは null にして、会で人に聞く',
+  '- data の choices は、kind が choice の項目の選ぶものの候補(材料から分かるものだけ)。choice でない項目と、候補が分からない項目は空の配列。examples は choices の中から選ぶ',
+  '- data の physical は英語の名前の下書き。小文字の英字、数字、_ だけで、表は複数形(parcels)、項目は delivery_date の形。重なりと SQL の予約語は Studio が直す。entities の unique は、組で重ならない項目の名前(2 つ以上)。なければ空の配列',
   '- data の sources には、元にした整理の板のデータの項目の印(i から始まるもの)を入れる。データの項目は、どの案にも全部どこかに載せる',
   '- data の番号(主キー)とつながりの番号は Studio が付けるので、fields に書かない。1 つの覚えておくものの中で、項目の名前を重ねない。links の from と to は entities の name にする',
   '- data の examples は、試作品で使う架空の値。実在の人、会社、場所、電話番号、メールアドレスを書かない',

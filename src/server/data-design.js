@@ -135,13 +135,14 @@ function cleanChoices(value) {
 
 const cleanDefault = (value, field) => (typeof value === 'string' && Object.hasOwn(DEFAULT_VALUES, value) && DEFAULT_VALUES[value].includes(exportType(field).name) ? value : null);
 
-// 項目の組の一覧(重ならない組、索引)。ある項目の名前だけを残し、min より短い組と重なる組は捨てる
-function cleanSets(value, names, min) {
+// 項目の組の一覧(重ならない組、索引)。ある項目の名前だけを残し、min より短い組と重なる組は捨てる。
+// strict なら、ない項目を含む組を丸ごと捨てる(重ならない組を縮めると、元より強い決まりになるため)
+function cleanSets(value, names, min, { strict = false } = {}) {
   if (!Array.isArray(value)) return [];
   const sets = [];
   const seen = new Set();
   for (const raw of value) {
-    if (!Array.isArray(raw)) continue;
+    if (!Array.isArray(raw) || (strict && !raw.every((name) => names.has(name)))) continue;
     const set = [...new Set(raw.filter((name) => typeof name === 'string' && names.has(name)))];
     const id = set.join('\n');
     if (set.length < min || seen.has(id)) continue;
@@ -174,7 +175,7 @@ function modelEntity(raw) {
   const fields = (Array.isArray(raw.fields) ? raw.fields : []).filter(isObject).map(modelField);
   const names = new Set(fields.map((field) => field.name));
   const unique = [];
-  for (const set of cleanSets(raw.unique, names, 1)) {
+  for (const set of cleanSets(raw.unique, names, 1, { strict: true })) {
     if (set.length > 1) unique.push(set);
     else fields.find((field) => field.name === set[0]).unique = true;
   }
@@ -210,7 +211,10 @@ function freePhysical(base, taken) {
 function assignPhysicalNames(entities) {
   const tables = new Set();
   for (const [index, entity] of entities.entries()) {
-    entity.physical = freePhysical(physicalCandidate(entity.physical) || `table_${index + 1}`, tables);
+    // 多対多の間の表は、両側の表の英語の名前をつなぐ(両側は間の表より前に並ぶので、もう決まっている)
+    const sides = entity.join ? entity.fields.filter((field) => field.kind === 'link').map((field) => entities.find((item) => item.name === field.to)?.physical) : [];
+    const joined = sides.length === 2 && sides.every(Boolean) ? physicalCandidate(sides.join('_')) : '';
+    entity.physical = freePhysical(physicalCandidate(entity.physical) || joined || `table_${index + 1}`, tables);
     tables.add(entity.physical);
   }
   for (const entity of entities) {
@@ -470,6 +474,9 @@ function cleanExamples(value) {
   return examples;
 }
 
+// AI が書いた英語の名前。記録らしいもの(メールアドレスや電話番号の形)は使わない。整えるのは assignPhysicalNames
+const rawPhysical = (value) => (typeof value === 'string' && !hasRecord(value) ? clip(value, MAX_PHYSICAL) : null);
+
 const knownSources = (value, known) => (Array.isArray(value) ? [...new Set(value.filter((source) => known.has(source)))] : []);
 
 // 覚えておくものとつながりから、形の整った案を作る。番号(主キー)とつながりの番号(外部キー)を Studio が付ける。
@@ -492,10 +499,10 @@ export function shapeDataOption({ title, detail, reason, entities: rawEntities, 
       if (!fieldName || fieldNames.has(fieldName) || hasRecord(fieldName)) continue;
       fieldNames.add(fieldName);
       const kind = AI_KINDS.includes(rawField?.kind) ? rawField.kind : 'text';
-      fields.push({ ...modelAttrs(rawField), name: fieldName, kind, examples: cleanExamples(rawField?.examples), sources: knownSources(rawField?.sources, known) });
+      fields.push({ ...modelAttrs(rawField), physical: rawPhysical(rawField?.physical), name: fieldName, kind, examples: cleanExamples(rawField?.examples), sources: knownSources(rawField?.sources, known) });
     }
     const sets = (value) => (Array.isArray(value) ? value.map((set) => (Array.isArray(set) ? set.map((item) => clip(item, MAX_NAME)) : set)) : value);
-    entities.push({ name, about: clip(raw?.about, MAX_ABOUT), writer: clip(raw?.writer, MAX_WRITER), fields, sources: knownSources(raw?.sources, known), owner: raw?.owner, physical: raw?.physical, unique: sets(raw?.unique), indexes: sets(raw?.indexes) });
+    entities.push({ name, about: clip(raw?.about, MAX_ABOUT), writer: clip(raw?.writer, MAX_WRITER), fields, sources: knownSources(raw?.sources, known), owner: raw?.owner, physical: rawPhysical(raw?.physical), unique: sets(raw?.unique), indexes: sets(raw?.indexes) });
   }
   const links = [];
   for (const raw of Array.isArray(rawLinks) ? rawLinks : []) {
@@ -579,13 +586,22 @@ export function reshapeDataOption(option, board) {
 
 // AI の案を検査する。使える案が 2 つそろわなければ null(決まった案を使う)
 export function aiDataOptions(raw, board) {
-  const all = (Array.isArray(raw?.options) ? raw.options : []).map((option) => (option && typeof option === 'object' ? shapeDataOption(option, board) : null));
+  const given = (Array.isArray(raw?.options) ? raw.options : []).map((option) => (isObject(option) ? option : null));
+  const all = given.map((option) => (option ? shapeDataOption(option, board) : null));
   const textsOf = (option) => [
     option.title, option.detail, option.reason,
-    ...option.entities.flatMap((entity) => [entity.name, entity.about, entity.writer, ...entity.fields.flatMap((field) => [field.name, ...field.examples])]),
+    // 形 2 の語のうち文のもの(選ぶものの候補、英語の名前)も確かめる
+    ...option.entities.flatMap((entity) => [entity.name, entity.about, entity.writer, entity.physical, ...entity.fields.flatMap((field) => [field.name, field.physical, ...field.examples, ...(field.choices ?? [])])]),
     ...option.links.map((link) => link.label),
   ];
-  const list = all.filter((option) => option && option.title && option.entities.length > 0 && !isBanned(...textsOf(option)) && dataDesignProblems(option, { sample: sampleData(option) }).length === 0).slice(0, 3);
+  // 英語の名前と候補は、Studio が整えると元の文が消えることがある(英語の名前は英字だけにする)。AI が書いたままの文も確かめる
+  const strings = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : typeof value === 'string' ? [value] : []);
+  const rawTextsOf = (option) => (Array.isArray(option.entities) ? option.entities : []).filter(isObject).flatMap((entity) => [
+    ...strings(entity.physical),
+    ...(Array.isArray(entity.fields) ? entity.fields : []).filter(isObject).flatMap((field) => [...strings(field.physical), ...strings(field.choices)]),
+  ]);
+  const usable = (option, index) => option && option.title && option.entities.length > 0 && !isBanned(...textsOf(option), ...rawTextsOf(given[index])) && dataDesignProblems(option, { sample: sampleData(option) }).length === 0;
+  const list = all.filter(usable).slice(0, 3);
   if (list.length < 2) return null;
   const wanted = all[raw.recommended];
   return { options: list, recommended: Math.max(0, list.indexOf(wanted)) };
@@ -595,30 +611,31 @@ export function aiDataOptions(raw, board) {
 export function fixedDataOptions(board) {
   const items = dataItemsOf(board);
   const people = (Array.isArray(board) ? board : []).filter((item) => item?.column === 'user').map((item) => item.text);
-  const record = { name: '相談の記録', about: '話しかけられた 1 回ごとの記録です。', writer: 'AI が会話の中で書く' };
+  // 形 2 の語(必ず入る、選ぶものの候補、英語の名前)も決まった値で書く。決められないもの(重ならないなど)は書かない(まだ決めていない)
+  const record = { name: '相談の記録', about: '話しかけられた 1 回ごとの記録です。', writer: 'AI が会話の中で書く', physical: 'consultations' };
   const recordFields = [
-    { name: '受けた日', kind: 'date' },
-    { name: '用件', kind: 'text', examples: ['問い合わせ', '申し込み', 'そのほか'] },
+    { name: '受けた日', kind: 'date', required: true, physical: 'received_on' },
+    { name: '用件', kind: 'text', examples: ['問い合わせ', '申し込み', 'そのほか'], physical: 'subject' },
   ];
   // 欄の文を項目にする。名前は欄の文を短くしたもの
-  const itemFields = (taken) => items.map((item) => {
+  const itemFields = (taken) => items.map((item, at) => {
     const name = uniqueName(itemName(item), taken);
     taken.add(name);
-    return { name, kind: 'text', sources: [item.id] };
+    return { name, kind: 'text', sources: [item.id], physical: `item_${at + 1}` };
   });
   if (items.length === 0) {
     return [
       shapeDataOption({
         title: '相談の記録だけ',
         reason: '整理の板にデータの欄がないので、話しかけられたことだけを覚えます。いちばん小さく始められます。',
-        entities: [{ ...record, fields: [...recordFields, { name: '答えたこと', kind: 'text' }, { name: '人に渡したか', kind: 'choice', examples: ['渡した', '渡していない'] }] }],
+        entities: [{ ...record, fields: [...recordFields, { name: '答えたこと', kind: 'text', physical: 'answer' }, { name: '人に渡したか', kind: 'choice', examples: ['渡した', '渡していない'], choices: ['渡した', '渡していない'], physical: 'handed_over' }] }],
         links: [],
       }, board),
       shapeDataOption({
         title: '相談の記録と、よくある問いと答え',
         reason: '答えの元を別に持つので、同じ問いに同じ答えを返せます。覚えるものは 2 つに増えます。',
         entities: [
-          { name: 'よくある問いと答え', about: '答えの元にする、決まった問いと答えです。', writer: '人が前もって書く', fields: [{ name: '問い', kind: 'text' }, { name: '答え', kind: 'text' }] },
+          { name: 'よくある問いと答え', about: '答えの元にする、決まった問いと答えです。', writer: '人が前もって書く', physical: 'faqs', fields: [{ name: '問い', kind: 'text', required: true, physical: 'question' }, { name: '答え', kind: 'text', required: true, physical: 'answer' }] },
           { ...record, fields: recordFields },
         ],
         links: [{ from: 'よくある問いと答え', to: '相談の記録', label: '答えに使う' }],
@@ -627,10 +644,10 @@ export function fixedDataOptions(board) {
   }
   // 欄を 1 つずつ覚えておくものにする。相談の記録からつなぐ(1 つの相談で、いくつも書く)
   const taken = new Set([record.name, NOTE_ENTITY]);
-  const split = items.map((item) => {
+  const split = items.map((item, at) => {
     const name = uniqueName(itemName(item), taken);
     taken.add(name);
-    return { name, about: hasRecord(item.text) ? '整理の板のデータの欄です。' : `整理の板の「${clip(item.text, 60)}」です。`, writer: 'AI が会話の中で書く', sources: [item.id], fields: [{ name: '中身', kind: 'text', sources: [item.id] }] };
+    return { name, about: hasRecord(item.text) ? '整理の板のデータの欄です。' : `整理の板の「${clip(item.text, 60)}」です。`, writer: 'AI が会話の中で書く', sources: [item.id], physical: `item_${at + 1}`, fields: [{ name: '中身', kind: 'text', sources: [item.id], physical: 'content' }] };
   });
   const options = [
     shapeDataOption({
@@ -651,7 +668,7 @@ export function fixedDataOptions(board) {
       title: '使う人ごとにまとめる',
       reason: '整理の板の使う人を覚えておくものにします。同じ人の相談を並べて見られます。人の名前は架空のものだけを使います。',
       entities: [
-        { name: '使う人', about: `整理の板の使う人(${clip(people.slice(0, 2).join('、'), 60)})です。`, writer: '人が前もって書く', fields: [{ name: '呼び名', kind: 'text', examples: ['架空の人 A', '架空の人 B', '架空の人 C'] }, { name: '種類', kind: 'choice', examples: people.slice(0, 3).map((text) => clip(text, MAX_EXAMPLE)) }] },
+        { name: '使う人', about: `整理の板の使う人(${clip(people.slice(0, 2).join('、'), 60)})です。`, writer: '人が前もって書く', physical: 'people', fields: [{ name: '呼び名', kind: 'text', examples: ['架空の人 A', '架空の人 B', '架空の人 C'], physical: 'nickname' }, { name: '種類', kind: 'choice', examples: people.slice(0, 3).map((text) => clip(text, MAX_EXAMPLE)), physical: 'category' }] },
         { ...record, fields: [...recordFields, ...itemFields(new Set([KEY_FIELD, ...recordFields.map((field) => field.name), linkFieldName('使う人')]))] },
       ],
       links: [{ from: '使う人', to: '相談の記録', label: '相談する' }],
@@ -681,6 +698,70 @@ function sampleValue(field, row, entityIndex, keysOf) {
   return `${field.name}の例 ${n}(架空)`;
 }
 
+// 重ならない(unique)の項目で、前の行と重なった値の代わり。選ぶものは使っていない候補、なければ空(必ず入るなら空にせず、検査で止める)。
+// ほかは決まった形の値を、使っていないものが出るまで進める
+function freshValue(field, row, used) {
+  if (Array.isArray(field.choices) && field.choices.length > 0) {
+    const free = field.choices.find((choice) => !used.has(choice));
+    return free ?? (field.required === true ? field.choices[row % field.choices.length] : null);
+  }
+  for (let n = row + 1; ; n += 1) {
+    const value = field.kind === 'number' ? n
+      : field.kind === 'date' ? `2030-01-${String(n).padStart(2, '0')}`
+        : `${field.name}の例 ${n}(架空)`;
+    if (!used.has(value)) return value;
+  }
+}
+
+// 項目 1 つの、表の全部の行の架空の値。選ぶものの候補があればその中から選び、必ず入るなら空にしない(例か決まった形の値で埋まる)。
+// 重ならない(unique)なら、前の行と重なる値を Studio が替える
+function sampleColumn(field, entityIndex, keysOf) {
+  const values = Array.from({ length: SAMPLE_ROWS }, (_, row) => sampleValue(field, row, entityIndex, keysOf));
+  if (field.unique !== true || field.kind === 'key' || field.kind === 'link') return values;
+  const used = new Set();
+  return values.map((value, row) => {
+    const next = isEmptyValue(value) || used.has(value) ? freshValue(field, row, used) : value;
+    if (!isEmptyValue(next)) used.add(next);
+    return next;
+  });
+}
+
+// 表の重ならない組(entity.unique、項目 2 つ以上)を、架空のデータでも守る。前の行と組が重なった行は、
+// 組の中の項目 1 つの値を替える。替えるのは、番号とつながりでない項目で、選ぶものの候補がないものを先にする
+// (その列で使っていない値にするので、組は必ず重ならなくなる)。候補しかなければ、組が重ならない候補を選ぶ。
+// 替えられないとき(組がつながりだけなど)はそのままにし、検査で止める
+function keepSetsUnique(entity, columns) {
+  const at = (name) => entity.fields.findIndex((field) => field.name === name);
+  for (const set of Array.isArray(entity.unique) ? entity.unique : []) {
+    const places = set.map(at);
+    if (places.some((place) => place === -1)) continue;
+    const comboOf = (row) => places.map((place) => columns[place][row]);
+    const changeable = places
+      .filter((place) => !['key', 'link'].includes(entity.fields[place].kind))
+      .sort((a, b) => Number(Array.isArray(entity.fields[a].choices)) - Number(Array.isArray(entity.fields[b].choices)));
+    const seen = new Set();
+    for (let row = 0; row < SAMPLE_ROWS; row += 1) {
+      if (comboOf(row).some(isEmptyValue)) continue;
+      if (seen.has(JSON.stringify(comboOf(row)))) {
+        for (const place of changeable) {
+          const field = entity.fields[place];
+          const before = columns[place][row];
+          if (Array.isArray(field.choices) && field.choices.length > 0) {
+            const used = field.unique === true ? new Set(columns[place].filter((_, other) => other !== row)) : new Set();
+            const choice = field.choices.find((item) => !used.has(item) && (columns[place][row] = item, !seen.has(JSON.stringify(comboOf(row)))));
+            if (choice !== undefined) break;
+            columns[place][row] = before;
+          } else {
+            columns[place][row] = freshValue(field, row, new Set(columns[place]));
+            break;
+          }
+        }
+      }
+      if (!comboOf(row).some(isEmptyValue)) seen.add(JSON.stringify(comboOf(row)));
+    }
+  }
+}
+
 // 選んだ案から、試作品の架空のデータを作る。表ごとに SAMPLE_ROWS 行。つながりの番号は、つながりの元の番号を指す
 export function sampleData(option) {
   const entities = option?.entities ?? [];
@@ -697,7 +778,11 @@ export function sampleData(option) {
       about: entity.about,
       key: KEY_FIELD,
       columns: entity.fields.map((field) => field.name),
-      rows: Array.from({ length: SAMPLE_ROWS }, (_, row) => Object.fromEntries(entity.fields.map((field) => [field.name, sampleValue(field, row, index, keysOf)]))),
+      rows: (() => {
+        const columns = entity.fields.map((field) => sampleColumn(field, index, keysOf));
+        keepSetsUnique(entity, columns);
+        return Array.from({ length: SAMPLE_ROWS }, (_, row) => Object.fromEntries(entity.fields.map((field, at) => [field.name, columns[at][row]])));
+      })(),
     })),
     // 多対多のつながりは、間の表(through)で持つ。1 対 多は形 1 と同じ形
     links: (option?.links ?? []).map((link) => (link.kind === 'many-to-many' ? { from: link.from, to: link.to, label: link.label, kind: link.kind, through: link.through } : { from: link.from, to: link.to, label: link.label, field: entities.find((entity) => entity.name === link.to)?.fields.find((field) => field.kind === 'link' && field.to === link.from)?.name ?? linkFieldName(link.from) })),

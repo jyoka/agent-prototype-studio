@@ -14,6 +14,7 @@
   "files": [
     "bin/",
     "src/",
+    "dist/ui/",
     "materials/",
     "samples/",
     "!samples/*/.studio/"
@@ -29,6 +30,8 @@
     "tools:mcp": "node bin/tools-mcp.js",
     "evals": "node bin/evals.js",
     "evals:import": "node bin/evals-import.js",
+    "build:ui": "node scripts/build-ui.js",
+    "prepack": "node scripts/build-ui.js",
     "test": "node --test \"test/unit/*.test.js\" \"test/integration/*.test.js\"",
     "test:e2e": "playwright test",
     "media": "playwright test --config scripts/media/media.config.js",

@@ -5,3 +5,5 @@ playwright-report/
 samples/*/.studio/
 # LP を公開するときに作るフォルダー(site/README.md)
 _site/
+# 前もって束ねた画面(npm run build:ui、prepack、E2E の前に作る。docs/design/react-migration.md の 3 節)
+dist/
