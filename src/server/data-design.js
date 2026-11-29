@@ -5,6 +5,9 @@ import { findRecords } from './redact.js';
 // 形は Studio が整える。番号(主キー)とつながりの番号(外部キー)は Studio が付け、AI の文は名前と例にしか入れない。
 // 整理の板のデータの欄は、全部どこかの項目に載せる。AI が落とした欄は、Studio が「聞いたことのメモ」に足す。
 // 選んだ案から、試作品の架空のデータ(DATA_FILE)を作る。作るのは Studio で、値は AI の例か決まった形の文だけ。
+// 案の形は「形 2」(docs/design/data-platform.md の 1 節)。形 1(表、項目、つながり)に、会の中の層(必ず入るか、重ならないか、
+// 選ぶものの候補、つながりの種類、誰が持つ表か)と、会の後の層(型、英語の名前、索引、既定の値)を足した、DB に寄らない形。
+// 置き場は今の .studio/design.json の steps.data のまま。形 1 の案は、読むときに形 2 に直す(toDataModel)
 
 // 架空のデータの置き場所(app/ からの相対パス)。作る AI に、この中身を読んで画面を描くよう頼む
 export const DATA_FILE = 'data/design-data.json';
@@ -55,6 +58,315 @@ const hasRecord = (text) => findRecords(text).length > 0;
 // つながりの番号の項目の名前。つながりの元(1 の側)の番号を持つ
 export const linkFieldName = (from) => `${from}の番号`;
 
+// ---- 形 2 の語(docs/design/data-platform.md の 1 節「形 2 の中身」) ----
+
+// つながりの種類。one-to-many は形 1 のつながり。many-to-many は Studio が間の表を足す
+export const LINK_KINDS = ['one-to-many', 'many-to-many'];
+// 表を誰が持つか。new は新しく作る、external は既存のシステムが持つ(4 節)
+export const OWNERS = ['new', 'external'];
+// 型。DB に寄らない語で持つ。長さは string、桁は decimal だけ
+export const DATA_TYPES = ['string', 'text', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'json'];
+// 項目の種類ごとに、細かくできる型。種類は会の中の語、型は会の後の語
+const KIND_TYPES = {
+  key: ['integer', 'string'],
+  link: ['integer', 'string'],
+  text: ['string', 'text', 'json'],
+  number: ['integer', 'decimal'],
+  date: ['date', 'datetime'],
+  choice: ['string', 'text', 'integer', 'boolean'],
+};
+// 型がないときの、書き出しの型(1 節。choice は text と CHECK)
+const KIND_DEFAULT_TYPE = { key: 'integer', link: 'integer', text: 'text', number: 'decimal', date: 'date', choice: 'text' };
+// 既定の値は決まった語だけ。値ごとに使える型。今の日時、0、空の文、はい / いいえ
+export const DEFAULT_VALUES = { now: ['date', 'datetime'], zero: ['integer', 'decimal'], empty: ['string', 'text'], true: ['boolean'], false: ['boolean'] };
+// 英語の名前(物理名)の形。PostgreSQL の名前の長さ(63)に合わせる
+export const PHYSICAL_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+const MAX_PHYSICAL = 63;
+const MAX_LENGTH = 10485760;
+const MAX_PRECISION = 1000;
+const MAX_CHOICES = 20;
+const MAX_SETS = 8;
+// 英語の名前に使わない語。PostgreSQL と SQLite の予約語のうち、名前に出やすいもの
+const RESERVED_NAMES = new Set(`
+all analyse analyze and any array as asc asymmetric authorization between binary both case cast check collate column
+concurrently constraint create cross current_catalog current_date current_role current_schema current_time current_timestamp
+current_user default deferrable delete desc distinct do drop else end except exists false fetch for foreign freeze from
+full grant group having ilike in index initially inner insert intersect into is isnull join key lateral leading left like
+limit localtime localtimestamp natural not notnull null offset on only or order outer overlaps placing primary references
+returning right rowid select session_user similar some symmetric system_user table tablesample then to trailing transaction
+true union unique update user using values variadic verbose when where window with
+`.trim().split(/\s+/));
+export const isReservedName = (name) => RESERVED_NAMES.has(name);
+
+const tri = (value) => (value === true || value === false ? value : null);
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// 型の語。分からない型、種類に合わない型は null(会の後に人が決める)
+export function cleanType(value, kind) {
+  const raw = typeof value === 'string' ? { name: value } : value;
+  if (!isObject(raw) || !DATA_TYPES.includes(raw.name)) return null;
+  if (kind && !(KIND_TYPES[kind] ?? []).includes(raw.name)) return null;
+  const type = { name: raw.name };
+  if (raw.name === 'string' && Number.isInteger(raw.length) && raw.length >= 1 && raw.length <= MAX_LENGTH) type.length = raw.length;
+  if (raw.name === 'decimal' && Number.isInteger(raw.precision) && raw.precision >= 1 && raw.precision <= MAX_PRECISION) {
+    type.precision = raw.precision;
+    if (Number.isInteger(raw.scale) && raw.scale >= 0 && raw.scale <= raw.precision) type.scale = raw.scale;
+  }
+  return type;
+}
+
+// 書き出しの型。型がなければ種類から決める(1 節)
+export function exportType(field) {
+  const type = cleanType(field?.type, field?.kind);
+  return type ?? { name: KIND_DEFAULT_TYPE[field?.kind] ?? 'text' };
+}
+
+function cleanChoices(value) {
+  if (!Array.isArray(value)) return null;
+  const list = [];
+  for (const raw of value) {
+    const text = typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : clip(raw, MAX_EXAMPLE);
+    if (!text || hasRecord(text) || list.includes(text)) continue;
+    list.push(text);
+    if (list.length >= MAX_CHOICES) break;
+  }
+  return list.length > 0 ? list : null;
+}
+
+const cleanDefault = (value, field) => (typeof value === 'string' && Object.hasOwn(DEFAULT_VALUES, value) && DEFAULT_VALUES[value].includes(exportType(field).name) ? value : null);
+
+// 項目の組の一覧(重ならない組、索引)。ある項目の名前だけを残し、min より短い組と重なる組は捨てる
+function cleanSets(value, names, min) {
+  if (!Array.isArray(value)) return [];
+  const sets = [];
+  const seen = new Set();
+  for (const raw of value) {
+    if (!Array.isArray(raw)) continue;
+    const set = [...new Set(raw.filter((name) => typeof name === 'string' && names.has(name)))];
+    const id = set.join('\n');
+    if (set.length < min || seen.has(id)) continue;
+    seen.add(id);
+    sets.push(set);
+    if (sets.length >= MAX_SETS) break;
+  }
+  return sets;
+}
+
+// 項目を形 2 にする。足りない語は null(まだ決めていない)。番号(主キー)は必ず入り、重ならない
+function modelField(raw) {
+  const field = { ...raw, examples: Array.isArray(raw.examples) ? raw.examples : [], sources: Array.isArray(raw.sources) ? raw.sources : [] };
+  const isKey = field.kind === 'key';
+  field.required = isKey ? true : tri(raw.required);
+  field.unique = isKey ? true : tri(raw.unique);
+  field.choices = field.kind === 'choice' ? cleanChoices(raw.choices) : null;
+  field.type = cleanType(raw.type, field.kind);
+  field.default = cleanDefault(raw.default, field);
+  field.physical = typeof raw.physical === 'string' ? raw.physical : null;
+  return field;
+}
+
+// 項目の形 2 の語だけを取り出す(AI の返事と、作り直す前の案から引き継ぐ)
+const MODEL_ATTRS = ['required', 'unique', 'choices', 'type', 'default', 'physical'];
+const modelAttrs = (raw) => Object.fromEntries(MODEL_ATTRS.filter((key) => isObject(raw) && raw[key] !== undefined).map((key) => [key, raw[key]]));
+
+// 表を形 2 にする。重ならない組のうち項目 1 つのものは、項目の unique にする
+function modelEntity(raw) {
+  const fields = (Array.isArray(raw.fields) ? raw.fields : []).filter(isObject).map(modelField);
+  const names = new Set(fields.map((field) => field.name));
+  const unique = [];
+  for (const set of cleanSets(raw.unique, names, 1)) {
+    if (set.length > 1) unique.push(set);
+    else fields.find((field) => field.name === set[0]).unique = true;
+  }
+  return {
+    ...raw,
+    fields,
+    owner: raw.owner === 'external' ? 'external' : 'new',
+    physical: typeof raw.physical === 'string' ? raw.physical : null,
+    unique,
+    indexes: cleanSets(raw.indexes, names, 1),
+  };
+}
+
+// 英語の名前の候補。小文字にし、使えない字を _ にする。形に合わなければ空
+function physicalCandidate(value) {
+  if (typeof value !== 'string') return '';
+  const text = value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/_+/g, '_').replace(/^_+/, '').slice(0, MAX_PHYSICAL).replace(/_+$/, '');
+  return PHYSICAL_NAME.test(text) ? text : '';
+}
+
+// 重なる名前と予約語に、_2、_3 を付ける
+function freePhysical(base, taken) {
+  if (!taken.has(base) && !RESERVED_NAMES.has(base)) return base;
+  for (let n = 2; ; n += 1) {
+    const suffix = `_${n}`;
+    const candidate = `${base.slice(0, MAX_PHYSICAL - suffix.length).replace(/_+$/, '')}${suffix}`;
+    if (!taken.has(candidate) && !RESERVED_NAMES.has(candidate)) return candidate;
+  }
+}
+
+// 英語の名前を Studio が決める。順は表の並び、項目の並び。決まった順なので、同じ案からは同じ名前になる。
+// 書いてある名前は整えて使う。書けなければ表は table_<順>、項目は field_<順>。番号は id、つながりの番号は <先の表>_id
+function assignPhysicalNames(entities) {
+  const tables = new Set();
+  for (const [index, entity] of entities.entries()) {
+    entity.physical = freePhysical(physicalCandidate(entity.physical) || `table_${index + 1}`, tables);
+    tables.add(entity.physical);
+  }
+  for (const entity of entities) {
+    const taken = new Set();
+    for (const [index, field] of entity.fields.entries()) {
+      const target = field.kind === 'link' ? entities.find((item) => item.name === field.to)?.physical : null;
+      const fallback = field.kind === 'key' ? 'id' : target ? physicalCandidate(`${target}_id`) || `field_${index + 1}` : `field_${index + 1}`;
+      field.physical = freePhysical(physicalCandidate(field.physical) || fallback, taken);
+      taken.add(field.physical);
+    }
+  }
+  return entities;
+}
+
+const modelLink = (raw) => ({ ...raw, kind: raw.kind === 'many-to-many' ? 'many-to-many' : 'one-to-many' });
+
+// 案を形 2 に直す(読むときの道)。形 1 の案は、必ず入るかなどを null(まだ決めていない)にし、英語の名前を Studio が決める。
+// 形 2 の案はそのまま(同じ案を何度通しても変わらない)。表、項目、つながり、例、元にした欄は変えない
+export function toDataModel(option) {
+  if (!isObject(option)) return option;
+  const entities = assignPhysicalNames((Array.isArray(option.entities) ? option.entities : []).filter(isObject).map(modelEntity));
+  return { ...option, entities, links: (Array.isArray(option.links) ? option.links : []).filter(isObject).map(modelLink) };
+}
+
+// 多対多のつながりの間の表。番号と、両方のつながりの番号を Studio が付ける。どちらも必ず入り、組は重ならない
+function joinEntity(name, link) {
+  const fromField = linkFieldName(link.from);
+  const toField = linkFieldName(link.to);
+  return modelEntity({
+    name,
+    about: `「${link.from}」と「${link.to}」の、いくつもといくつものつながりを持つ間の表です。Studio が足しました。`,
+    writer: 'Studio',
+    fields: [
+      { name: KEY_FIELD, kind: 'key' },
+      { name: fromField, kind: 'link', to: link.from, required: true },
+      { name: toField, kind: 'link', to: link.to, required: true },
+    ],
+    sources: [],
+    unique: [[fromField, toField]],
+    by: 'studio',
+    join: true,
+  });
+}
+
+// 架空の値が空か(必ず入るの検査で使う)
+const isEmptyValue = (value) => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
+
+// 架空のデータが、案の決まり(必ず入る、選ぶものの候補、重ならない、つながりの先)を守っているか。問題の文の一覧を返す
+export function sampleDataProblems(option, sample = sampleData(option)) {
+  const problems = [];
+  const entities = Array.isArray(option?.entities) ? option.entities : [];
+  const tables = Array.isArray(sample?.tables) ? sample.tables : [];
+  const rowsOf = (name) => {
+    const table = tables.find((item) => item?.name === name);
+    return Array.isArray(table?.rows) ? table.rows : null;
+  };
+  for (const entity of entities) {
+    const rows = rowsOf(entity?.name);
+    if (!rows) {
+      problems.push(`「${entity?.name}」の架空のデータがありません`);
+      continue;
+    }
+    for (const field of Array.isArray(entity.fields) ? entity.fields : []) {
+      const where = (row) => `「${entity.name}」の ${row + 1} 行目の「${field.name}」`;
+      const keys = field.kind === 'link' ? new Set((rowsOf(field.to) ?? []).map((row) => row?.[KEY_FIELD])) : null;
+      const seen = new Set();
+      for (const [row, data] of rows.entries()) {
+        const value = data?.[field.name];
+        if (isEmptyValue(value)) {
+          if (field.required === true) problems.push(`${where(row)}は必ず入る(NOT NULL)のに、架空のデータが空です`);
+          continue;
+        }
+        if (Array.isArray(field.choices) && !field.choices.includes(String(value))) problems.push(`${where(row)}の値「${value}」が、選ぶものの候補にありません`);
+        if (keys && !keys.has(value)) problems.push(`${where(row)}の値「${value}」が、つながりの先「${field.to}」の番号にありません`);
+        if (field.unique === true) {
+          if (seen.has(value)) problems.push(`${where(row)}の値「${value}」が重なっています(UNIQUE)`);
+          seen.add(value);
+        }
+      }
+    }
+    for (const set of Array.isArray(entity.unique) ? entity.unique : []) {
+      const seen = new Set();
+      for (const [row, data] of rows.entries()) {
+        const values = set.map((name) => data?.[name]);
+        if (values.some(isEmptyValue)) continue;
+        const id = JSON.stringify(values);
+        if (seen.has(id)) problems.push(`「${entity.name}」の ${row + 1} 行目の「${set.join('」と「')}」の組が重なっています(UNIQUE)`);
+        seen.add(id);
+      }
+    }
+  }
+  return problems;
+}
+
+// 形 2 の語の検査(dataDesignProblems から呼ぶ)。語がない(undefined)ものは、まだ決めていないと読む
+function modelProblems(entities, links, names) {
+  const problems = [];
+  const tables = new Set();
+  for (const entity of entities) {
+    if (!entity?.name) continue;
+    const label = `「${entity.name}」`;
+    if (entity.owner !== undefined && !OWNERS.includes(entity.owner)) problems.push(`${label}の持ち主(owner)が分かりません`);
+    if (entity.physical !== undefined && entity.physical !== null) {
+      if (typeof entity.physical !== 'string' || !PHYSICAL_NAME.test(entity.physical)) problems.push(`${label}の英語の名前「${entity.physical}」の形が違います`);
+      else if (RESERVED_NAMES.has(entity.physical)) problems.push(`${label}の英語の名前「${entity.physical}」は予約語です`);
+      else if (tables.has(entity.physical)) problems.push(`${label}の英語の名前「${entity.physical}」が重なっています`);
+      tables.add(entity.physical);
+    }
+    const fields = Array.isArray(entity.fields) ? entity.fields : [];
+    const fieldNames = new Set(fields.map((field) => field?.name));
+    const columns = new Set();
+    for (const field of fields) {
+      if (!field?.name) continue;
+      const at = `${label}の項目「${field.name}」`;
+      for (const key of ['required', 'unique']) {
+        if (field[key] !== undefined && ![true, false, null].includes(field[key])) problems.push(`${at}の ${key} は true、false、null のどれかです`);
+      }
+      if (field.kind === 'key' && (field.required === false || field.unique === false)) problems.push(`${at}は番号(主キー)なので、必ず入り、重なりません`);
+      if (field.choices !== undefined && field.choices !== null) {
+        const ok = Array.isArray(field.choices) && field.choices.length > 0 && field.choices.every((choice) => typeof choice === 'string' && choice !== '') && new Set(field.choices).size === field.choices.length;
+        if (!ok) problems.push(`${at}の選ぶものの候補の形が違います`);
+        if (field.kind !== 'choice') problems.push(`${at}は選ぶものでないのに、候補があります`);
+      }
+      if (field.type !== undefined && field.type !== null) {
+        const clean = cleanType(field.type, field.kind);
+        if (!clean || !isObject(field.type) || Object.keys(clean).length !== Object.keys(field.type).length) problems.push(`${at}の型が分からないか、種類(${FIELD_KINDS[field.kind] ?? field.kind})に合いません`);
+      }
+      if (field.default !== undefined && field.default !== null && cleanDefault(field.default, field) !== field.default) problems.push(`${at}の既定の値「${field.default}」は使えません`);
+      if (field.physical !== undefined && field.physical !== null) {
+        if (typeof field.physical !== 'string' || !PHYSICAL_NAME.test(field.physical)) problems.push(`${at}の英語の名前「${field.physical}」の形が違います`);
+        else if (RESERVED_NAMES.has(field.physical)) problems.push(`${at}の英語の名前「${field.physical}」は予約語です`);
+        else if (columns.has(field.physical)) problems.push(`${at}の英語の名前「${field.physical}」が重なっています`);
+        columns.add(field.physical);
+      }
+      if (field.kind === 'link' && names.has(field.to)) {
+        const target = entities.find((item) => item?.name === field.to)?.fields?.find((item) => item?.kind === 'key');
+        if (target && exportType(field).name !== exportType(target).name) problems.push(`${at}の型が、つながりの先「${field.to}」の番号の型と合いません`);
+      }
+    }
+    for (const [key, word] of [['unique', '重ならない組'], ['indexes', '索引']]) {
+      if (entity[key] === undefined) continue;
+      const ok = Array.isArray(entity[key]) && entity[key].every((set) => Array.isArray(set) && set.length > 0 && set.every((name) => fieldNames.has(name)));
+      if (!ok) problems.push(`${label}の${word}に、ない項目か空の組があります`);
+    }
+  }
+  for (const link of links) {
+    if (link?.kind !== undefined && !LINK_KINDS.includes(link.kind)) problems.push(`「${link?.from}」から「${link?.to}」へのつながりの種類が分かりません`);
+    if (link?.kind !== 'many-to-many') continue;
+    const through = entities.find((entity) => entity?.name === link.through);
+    const fields = Array.isArray(through?.fields) ? through.fields : [];
+    if (!through) problems.push(`「${link.from}」と「${link.to}」の間の表「${link.through}」がありません`);
+    else if (![link.from, link.to].every((name) => fields.some((field) => field?.kind === 'link' && field.to === name))) problems.push(`間の表「${link.through}」に、両方のつながりの番号がありません`);
+  }
+  return problems;
+}
+
 // 名前を重ならないようにする。重なったら (2)、(3) を付ける
 function uniqueName(name, taken, max = MAX_NAME) {
   if (!taken.has(name)) return name;
@@ -94,8 +406,10 @@ export function dataCoverage(option, board) {
 }
 
 // 案の形の検査。問題の文の一覧を返す(空なら正しい形)。
-// 覚えておくものの名前が重ならない、項目の名前が重ならない、主キーが 1 つ、つながりの先がある、外部キーがつながりと合う
-export function dataDesignProblems(option) {
+// 覚えておくものの名前が重ならない、項目の名前が重ならない、主キーが 1 つ、つながりの先がある、外部キーがつながりと合う。
+// 形 2 の語(必ず入る、重ならない、候補、型、英語の名前、索引、既定の値、多対多の間の表)も確かめる。
+// sample を渡すと、架空のデータが決まりを守っているかも確かめる(必ず入るのに空なら止める)
+export function dataDesignProblems(option, { sample = null } = {}) {
   const problems = [];
   const entities = Array.isArray(option?.entities) ? option.entities : [];
   if (entities.length === 0) problems.push('覚えておくものがありません');
@@ -127,15 +441,19 @@ export function dataDesignProblems(option) {
       fieldNames.add(field?.name);
       if (!Object.hasOwn(FIELD_KINDS, field?.kind)) problems.push(`「${entity.name}」の項目「${field?.name}」の種類が分かりません`);
       if (field?.kind === 'link') {
+        // 1 対 多のつながりの多の側か、多対多の間の表
+        const fits = (link) => (link?.kind === 'many-to-many' ? link.through === entity.name && (link.from === field.to || link.to === field.to) : link?.from === field.to && link?.to === entity.name);
         if (!names.has(field.to)) problems.push(`「${entity.name}」の項目「${field.name}」のつながりの先「${field.to}」がありません`);
-        else if (!links.some((link) => link.from === field.to && link.to === entity.name)) problems.push(`「${entity.name}」の項目「${field.name}」に合うつながりがありません`);
+        else if (!links.some(fits)) problems.push(`「${entity.name}」の項目「${field.name}」に合うつながりがありません`);
       }
     }
     if (fields.filter((field) => field?.kind === 'key').length !== 1) problems.push(`「${entity.name}」の番号(主キー)が 1 つではありません`);
-    for (const link of links.filter((item) => item?.to === entity.name)) {
+    for (const link of links.filter((item) => item?.to === entity.name && item?.kind !== 'many-to-many')) {
       if (!fields.some((field) => field?.kind === 'link' && field.to === link.from)) problems.push(`「${entity.name}」に「${link.from}」へのつながりの番号がありません`);
     }
   }
+  problems.push(...modelProblems(entities, links, names));
+  if (sample) problems.push(...sampleDataProblems(option, sample));
   return problems;
 }
 
@@ -174,30 +492,41 @@ export function shapeDataOption({ title, detail, reason, entities: rawEntities, 
       if (!fieldName || fieldNames.has(fieldName) || hasRecord(fieldName)) continue;
       fieldNames.add(fieldName);
       const kind = AI_KINDS.includes(rawField?.kind) ? rawField.kind : 'text';
-      fields.push({ name: fieldName, kind, examples: cleanExamples(rawField?.examples), sources: knownSources(rawField?.sources, known) });
+      fields.push({ ...modelAttrs(rawField), name: fieldName, kind, examples: cleanExamples(rawField?.examples), sources: knownSources(rawField?.sources, known) });
     }
-    entities.push({ name, about: clip(raw?.about, MAX_ABOUT), writer: clip(raw?.writer, MAX_WRITER), fields, sources: knownSources(raw?.sources, known) });
+    const sets = (value) => (Array.isArray(value) ? value.map((set) => (Array.isArray(set) ? set.map((item) => clip(item, MAX_NAME)) : set)) : value);
+    entities.push({ name, about: clip(raw?.about, MAX_ABOUT), writer: clip(raw?.writer, MAX_WRITER), fields, sources: knownSources(raw?.sources, known), owner: raw?.owner, physical: raw?.physical, unique: sets(raw?.unique), indexes: sets(raw?.indexes) });
   }
   const links = [];
   for (const raw of Array.isArray(rawLinks) ? rawLinks : []) {
     if (links.length >= MAX_LINKS) break;
     const from = clip(raw?.from, MAX_NAME);
     const to = clip(raw?.to, MAX_NAME);
-    // つながりの先がないもの、自分へのつながり、重なるつながりは捨てる
-    if (!names.has(from) || !names.has(to) || from === to || links.some((link) => link.from === from && link.to === to)) continue;
-    links.push({ from, to, label: clip(raw?.label, MAX_LABEL) || 'つながる' });
+    const kind = raw?.kind === 'many-to-many' ? 'many-to-many' : 'one-to-many';
+    // つながりの先がないもの、自分へのつながり、重なるつながりは捨てる。多対多は向きを問わず重なりを見る
+    const same = (link) => (link.from === from && link.to === to) || ((kind === 'many-to-many' || link.kind === 'many-to-many') && link.from === to && link.to === from);
+    if (!names.has(from) || !names.has(to) || from === to || links.some(same)) continue;
+    links.push({ from, to, label: clip(raw?.label, MAX_LABEL) || 'つながる', kind });
+  }
+  // 多対多は、Studio が間の表を足す(主キーと外部キーを Studio が付けるのと同じ考え)。名前は「元と先」
+  const joins = [];
+  for (const link of links.filter((item) => item.kind === 'many-to-many')) {
+    link.through = uniqueName(clip(`${link.from}と${link.to}`, MAX_NAME), names);
+    names.add(link.through);
+    joins.push(joinEntity(link.through, link));
   }
   // つながりの先(多の側)に、元の番号の項目を足す。同じ名前の項目があれば、それを外部キーにする
-  for (const link of links) {
+  for (const link of links.filter((item) => item.kind === 'one-to-many')) {
     const entity = entities.find((item) => item.name === link.to);
     // 切らずに付ける(切ると、架空のデータのつながりの印と名前が合わなくなる)
     const fieldName = linkFieldName(link.from);
     const at = entity.fields.findIndex((field) => field.name === fieldName);
     // 名前は「〜の番号」なので、主キー(番号)とは重ならない
-    const linkField = { name: fieldName, kind: 'link', to: link.from, examples: [], sources: at === -1 ? [] : entity.fields[at].sources };
+    const linkField = { ...(at === -1 ? {} : modelAttrs(entity.fields[at])), name: fieldName, kind: 'link', to: link.from, examples: [], sources: at === -1 ? [] : entity.fields[at].sources };
     if (at === -1) entity.fields.splice(1, 0, linkField);
     else entity.fields[at] = linkField;
   }
+  entities.push(...joins);
   // 載っていない整理の板のデータの欄を、メモに足す。どの欄も、どこかに載るように
   const added = [];
   if (entities.length > 0) {
@@ -219,7 +548,8 @@ export function shapeDataOption({ title, detail, reason, entities: rawEntities, 
     title: clip(title, MAX_TITLE),
     detail: clip(detail, MAX_DETAIL) || `覚えておくもの ${entities.length} つ、つながり ${links.length} つ`,
     reason: clip(reason, MAX_REASON),
-    entities,
+    // 形 2 の語を足し、英語の名前を Studio が決める
+    entities: assignPhysicalNames(entities.map(modelEntity)),
     links,
     added,
   };
@@ -231,7 +561,20 @@ export function reshapeDataOption(option, board) {
   const entities = (option?.entities ?? [])
     .filter((entity) => entity.by !== 'studio')
     .map((entity) => ({ ...entity, fields: entity.fields.filter((field) => AI_KINDS.includes(field.kind) && field.by !== 'studio') }));
-  return { ...option, ...shapeDataOption({ ...option, entities }, board) };
+  const shaped = shapeDataOption({ ...option, entities }, board);
+  // Studio が付け直した番号、つながりの番号、間の表、メモにも、前に決めた形 2 の語(必ず入る、型、英語の名前など)を引き継ぐ
+  for (const entity of shaped.entities) {
+    const before = (option?.entities ?? []).find((item) => item?.name === entity.name);
+    if (!before) continue;
+    if (entity.by === 'studio') Object.assign(entity, modelEntity({ ...entity, physical: before.physical, indexes: before.indexes }));
+    entity.fields = entity.fields.map((field) => {
+      if (!(field.kind === 'key' || field.kind === 'link' || field.by === 'studio')) return field;
+      const old = (before.fields ?? []).find((item) => item?.name === field.name && item?.kind === field.kind);
+      return old ? modelField({ ...field, ...modelAttrs(old) }) : field;
+    });
+  }
+  assignPhysicalNames(shaped.entities);
+  return { ...option, ...shaped };
 }
 
 // AI の案を検査する。使える案が 2 つそろわなければ null(決まった案を使う)
@@ -242,7 +585,7 @@ export function aiDataOptions(raw, board) {
     ...option.entities.flatMap((entity) => [entity.name, entity.about, entity.writer, ...entity.fields.flatMap((field) => [field.name, ...field.examples])]),
     ...option.links.map((link) => link.label),
   ];
-  const list = all.filter((option) => option && option.title && option.entities.length > 0 && !isBanned(...textsOf(option)) && dataDesignProblems(option).length === 0).slice(0, 3);
+  const list = all.filter((option) => option && option.title && option.entities.length > 0 && !isBanned(...textsOf(option)) && dataDesignProblems(option, { sample: sampleData(option) }).length === 0).slice(0, 3);
   if (list.length < 2) return null;
   const wanted = all[raw.recommended];
   return { options: list, recommended: Math.max(0, list.indexOf(wanted)) };
@@ -330,6 +673,8 @@ function sampleValue(field, row, entityIndex, keysOf) {
     const numbers = examples.map(Number).filter(Number.isFinite);
     return numbers.length > 0 ? numbers[row % numbers.length] : n;
   }
+  // 選ぶものの候補があれば、その中から選ぶ
+  if (Array.isArray(field.choices) && field.choices.length > 0) return field.choices[row % field.choices.length];
   if (examples.length > 0) return examples[row % examples.length];
   if (field.kind === 'date') return `2030-01-${String(n).padStart(2, '0')}`;
   if (field.kind === 'choice') return n % 2 === 1 ? 'はい' : 'いいえ';
@@ -354,7 +699,8 @@ export function sampleData(option) {
       columns: entity.fields.map((field) => field.name),
       rows: Array.from({ length: SAMPLE_ROWS }, (_, row) => Object.fromEntries(entity.fields.map((field) => [field.name, sampleValue(field, row, index, keysOf)]))),
     })),
-    links: (option?.links ?? []).map((link) => ({ from: link.from, to: link.to, label: link.label, field: entities.find((entity) => entity.name === link.to)?.fields.find((field) => field.kind === 'link' && field.to === link.from)?.name ?? linkFieldName(link.from) })),
+    // 多対多のつながりは、間の表(through)で持つ。1 対 多は形 1 と同じ形
+    links: (option?.links ?? []).map((link) => (link.kind === 'many-to-many' ? { from: link.from, to: link.to, label: link.label, kind: link.kind, through: link.through } : { from: link.from, to: link.to, label: link.label, field: entities.find((entity) => entity.name === link.to)?.fields.find((field) => field.kind === 'link' && field.to === link.from)?.name ?? linkFieldName(link.from) })),
   };
 }
 
@@ -372,7 +718,9 @@ export function dataRequestLines(option, { written = true } = {}) {
   ];
   const details = [
     ...option.entities.map((entity) => `- ${entity.name}: ${entity.fields.map((field) => field.name).join('、')}`.slice(0, 200)),
-    ...option.links.map((link) => `- つながり: 1 つの${link.from}に、いくつもの${link.to}(${link.label})`.slice(0, 120)),
+    ...option.links.map((link) => (link.kind === 'many-to-many'
+      ? `- つながり: いくつもの${link.from}と、いくつもの${link.to}(${link.label}。間の表は${link.through})`
+      : `- つながり: 1 つの${link.from}に、いくつもの${link.to}(${link.label})`).slice(0, 120)),
   ];
   let used = lines.join('\n').length;
   for (const [index, line] of details.entries()) {
