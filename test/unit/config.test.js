@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ConfigError, loadConfig } from '../../src/server/config.js';
+import { ConfigError, bundledModuleDirs, isInstalledPackage, loadConfig } from '../../src/server/config.js';
 
 test('既定はホームの PrototypeStudio と 4317、4318 番', () => {
   const config = loadConfig({});
@@ -61,4 +61,15 @@ test('中継のサーバー(STUDIO_RELAY_URL)は HTTPS だけを受け、手元�
   for (const value of ['http://relay.example', 'http://192.168.0.10:4320', 'ftp://relay.example', 'relay', 'https://user:pass@relay.example', 'https://relay.example/?a=1', 'https://relay.example/#k', 'https://relay.example/studio']) {
     assert.throws(() => loadConfig({ STUDIO_RELAY_URL: value }), ConfigError, value);
   }
+});
+
+test('clone したフォルダーと、npm のパッケージとして入れたものを見分け、同梱のライブラリの置き場を出す', () => {
+  const clone = path.join(path.sep, 'work', 'agent-prototype-studio');
+  assert.equal(isInstalledPackage(clone), false);
+  assert.deepEqual(bundledModuleDirs(clone), [path.join(clone, 'node_modules')]);
+
+  // npm は依存を上の node_modules にまとめる(hoist)。その node_modules も置き場に入れる
+  const installed = path.join(path.sep, 'work', 'try', 'node_modules', '@jyoka', 'prototype-studio');
+  assert.equal(isInstalledPackage(installed), true);
+  assert.deepEqual(bundledModuleDirs(installed), [path.join(installed, 'node_modules'), path.join(path.sep, 'work', 'try', 'node_modules')]);
 });

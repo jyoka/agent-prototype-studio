@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
 import { digestSnapshot, snapshotApp } from './app-snapshot.js';
-import { STUDIO_ROOT } from './config.js';
+import { STUDIO_ROOT, bundledModuleDirs } from './config.js';
 import { readScenarios } from '../observer/scenario.js';
 import { inspectApp } from './inspect.js';
 import { checkTokenUse } from './design-tokens.js';
@@ -19,13 +19,19 @@ import { readSimulation } from './sim/composition.js';
 export { ALLOWED_PACKAGES, NPM_LIBRARIES, STUDIO_PACKAGES };
 
 const RUNTIME_FILE = path.join(STUDIO_ROOT, 'src', 'runtime', 'runtime.js');
-const NODE_MODULES = path.join(STUDIO_ROOT, 'node_modules');
 // node_modules の外にある同梱のライブラリ。名前と、入口のファイル
 const STUDIO_TALK_DIR = path.join(STUDIO_ROOT, 'src', 'runtime', 'studio-talk');
 const STUDIO_MODULES = { 'studio-talk': path.join(STUDIO_TALK_DIR, 'index.js') };
 function isInside(parent, child) {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+const isInsideAny = (parents, child) => parents.some((parent) => isInside(parent, child));
+
+// 同梱のライブラリの置き場の本当の場所(config.js の bundledModuleDirs)。ないものは除く
+async function bundledModulesReal() {
+  const dirs = await Promise.all(bundledModuleDirs().map((dir) => fs.realpath(dir).catch(() => null)));
+  return dirs.filter(Boolean);
 }
 
 function isBareSpecifier(spec) {
@@ -34,7 +40,7 @@ function isBareSpecifier(spec) {
 
 // import の解決先を、app/ の中と同梱のライブラリと、この試作品で有効にした部品のパッケージだけに限る(ADR-0001 の「ビルド」)。
 // packages は有効にした部品のパッケージ(J5 の後半)。{ root: 置き場所, modulesReal: その node_modules の本当の場所, names: 名前の集まり }。なければ null
-function restrictImports(appReal, nodeModulesReal, studioTalkReal, packages = null) {
+function restrictImports(appReal, nodeModulesReals, studioTalkReal, packages = null) {
   return {
     name: 'studio-restrict-imports',
     setup(build) {
@@ -50,7 +56,7 @@ function restrictImports(appReal, nodeModulesReal, studioTalkReal, packages = nu
         if (Object.hasOwn(STUDIO_MODULES, args.path)) return { path: await fs.realpath(STUDIO_MODULES[args.path]) };
         const result = await build.resolve(args.path, { kind: args.kind, resolveDir: STUDIO_ROOT, pluginData: { studioInner: true } });
         if (result.errors.length > 0) return result;
-        if (!isInside(nodeModulesReal, result.path)) return { errors: [{ text: `同梱のライブラリの外は読み込めません: ${args.path}` }] };
+        if (!isInsideAny(nodeModulesReals, result.path)) return { errors: [{ text: `同梱のライブラリの外は読み込めません: ${args.path}` }] };
         return result;
       };
       const isUrl = (spec) => /^([a-z][a-z0-9+.-]*:)?\/\//i.test(spec);
@@ -58,8 +64,9 @@ function restrictImports(appReal, nodeModulesReal, studioTalkReal, packages = nu
 
       build.onResolve({ filter: /.*/ }, async (args) => {
         if (args.pluginData?.studioInner || args.kind === 'entry-point') return undefined;
-        // 同梱ライブラリの中の import は、そのまま解決させる
-        if (isInside(nodeModulesReal, args.importer) || isInside(studioTalkReal, args.importer)) return undefined;
+        // 同梱ライブラリの中の import は、そのまま解決させる。
+        // パッケージとして入れたときは置き場が上の node_modules まで広がるので、app/ の中のファイルはここで通さない
+        if (!isInside(appReal, args.importer) && (isInsideAny(nodeModulesReals, args.importer) || isInside(studioTalkReal, args.importer))) return undefined;
         // 部品のパッケージの中の import。同梱のライブラリと、有効にした部品のパッケージと、パッケージの中のファイルだけ
         if (packages && isInside(packages.modulesReal, args.importer)) {
           if (/^data:/i.test(args.path)) return undefined;
@@ -255,7 +262,7 @@ export async function buildApp({ appDir, buildsDir, projectRoot = null, packages
       // 元の名前は日本語や空白を含み得るので、配信できる名前にする
       assetNames: 'asset-[hash]',
       logLevel: 'silent',
-      plugins: [restrictImports(appReal, await fs.realpath(NODE_MODULES), await fs.realpath(STUDIO_TALK_DIR), packages)],
+      plugins: [restrictImports(appReal, await bundledModulesReal(), await fs.realpath(STUDIO_TALK_DIR), packages)],
     });
   } catch (error) {
     if (Array.isArray(error.errors)) {
