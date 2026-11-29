@@ -7,10 +7,11 @@
 
 | 知りたいこと | 読むもの |
 |---|---|
-| 何のためにあるか(目的、原則、調子) | [docs/vision.md](docs/vision.md)(2026-10-29 に決めた。2026-10-31 に中心を変える案を足した) |
+| 何のためにあるか(目的、原則、調子) | [docs/vision.md](docs/vision.md)(2026-10-29 に決めた。2026-10-31 に中心を変える案を足した。2026-11-29 に、成果物を動き続けるワークフローに広げた。11 節が正) |
 | AI の作りを見せて、人が承認する | [docs/design/ai-architecture-review.md](docs/design/ai-architecture-review.md)、[ADR 0005](docs/adr/0005-ai-architecture-review.md)(案) |
 | 何を作るか | [docs/prd.md](docs/prd.md)(最後の「PRD の後に決めたこと」が正) |
 | 全体の部品とデータの流れ | [docs/architecture/hld.md](docs/architecture/hld.md) |
+| これからの技術の作り(動き続けるワークフロー、PC の app、同時編集、つなぎ) | [docs/adr/0006-tech-stack-for-running-workflows.md](docs/adr/0006-tech-stack-for-running-workflows.md)(前半の聞き取りから業務の流れ図、見せるまでは採用。後半の動かす土台は案。後半を採るまでは ADR 0001 と 0004 が今のまま効く) |
 | なぜこの作りなのか(隔離、作る AI の起動) | [docs/adr/0001-local-runtime-and-isolation.md](docs/adr/0001-local-runtime-and-isolation.md) |
 | これからの画面(UI/UX の作り直し) | [docs/design/ui-ux-v2.md](docs/design/ui-ux-v2.md)(設計の正)、[docs/design/inception-deck.md](docs/design/inception-deck.md)(運営者のデッキの写し)。前の設計 [ux-redesign.md](docs/design/ux-redesign.md) は置き換わった |
 | 画面を React に移す(束ね方、前の画面との同居、残りのカード) | [docs/design/react-migration.md](docs/design/react-migration.md)。`src/ui/app/` を変えたら `STUDIO_UI_DEV=1` で Studio を起動し直す(ふだんは `npm run build:ui` が束ねた `dist/ui/` を出す) |

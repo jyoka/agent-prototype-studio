@@ -76,7 +76,7 @@ flowchart TB
         orch["会話の進め方と模擬のエージェント<br/>sim/orchestrator.js、sim/agent-mock.js、<br/>sim/agent-claude-code.js、sim/parts.js"]
         evalRun["場面の回しと採点<br/>sim/eval-run.js、sim/judge.js、<br/>sim/eval-import.js"]
         versions["版<br/>versions.js"]
-        handoff["引き継ぎの書き出し<br/>handoff.js、handoff-decisions.js"]
+        handoff["引き継ぎの書き出し<br/>handoff.js、handoff-decisions.js、data-export.js"]
         intent["目的の聞き出しと目的の文書<br/>intent.js、intent-ai.js"]
         organize["ヒアリングの整理<br/>organize.js、organize-ai.js"]
         meeting["会の始めとお客さんのデータ<br/>meeting.js"]
@@ -232,7 +232,7 @@ flowchart TB
 | 画面へのコメントと承認 | `src/server/comments.js` | `/api/projects/<id>/comments`(GET は一覧と直した記録。POST はコメントを書く。コメントごとの `react`、`approve`、`unapprove`、`send`、`close`、`reopen`、`resolve`、`revert`。`resume` は止めた列を進める)。見せる画面の右の「コメント」と、共有の欄の「作る AI に送る」が使う。役は進行役と決める人だけ(1 台の PC の形)。共有の場の書き込みは `applyShared` が当てる(下の「その場の共有」)。共有の場で承認がそろうと `awaiting`(進行役が送る待ち)で止め、進行役の `send` で列に並べる。反応と書き込みでは何も動かさない。承認がそろったコメント(見た目と動きは 1 人、要件は 2 人)を列に並べ、作る run が動いていなければ先頭を 1 つ、決まった形の依頼に包んで `BuildRequests.start` に渡す。run が終わるたびに(`BuildRequests` の `onEnd`)列を進める。送る前に直す前の版(今と同じ自分の版、なければ保存)と画面(観察器で広い画面 1 枚)を取り、終わったら直した後の版を保存し、関門の起動の確認の画面を写す。直した記録は `.studio/fix-records/<ID>/record.json`(collaboration.md の 5 節の項目)。元に戻すは `versions.js` の `restore` で、記録に「戻した」を足す。構成のコメントは作る AI に送らず、`ProjectReviews.reopenFromComment` で新しい審査にする(承認は全部やり直し)。同意、会の同意、審査の承認の前とほかの作業中は、列で止めて理由を出す([user-journey.md の「K3 で決めたこと」](../design/user-journey.md#k3-で決めたことtask-3932026-11-11)) |
 | 会の段ごとの時刻 | `src/server/timeline.js` | 会の 8 つの段(始める、聞く、AI が整理する、AI 構成の審査、試作品、見せて、コメントをもらう、承認して AI が直す、要件の文書と引き継ぎ)の印が初めて付いた時刻を `.studio/timeline.json` に残す。上書きしない。同意の後の会だけ(お試しの AI だけの会も)。印を付けるのは `studio-server.js`(同意、整理の板、「この構成で作る」、最初のコメント、書き出し)、`BuildRequests` の `onEnd`(自動の確かめが通った run)、`ProjectComments` の `onFixed`(直した版)。試作品の一覧(`GET /api/projects`)は、会の試作品に時刻(`meeting.marks`)を足し、画面の会の帯が帯ごとに使った分を出す(ui-ux-v2.md の 2.7)。会の終わりの画面と引き継ぎ(`closing.timeline`)が、見せられるまでの時間と、承認から直った版までの時間を出す([user-journey.md の「K6 で決めたこと」](../design/user-journey.md#k6-で決めたことtask-3962026-11-11)) |
 | 版 | `src/server/versions.js` | `app/` と会話と状態を `.studio/versions/` に写す。復元する。一覧には、版ごとの人に見せた答え(`show.js`)を載せる |
-| 引き継ぎ | `src/server/handoff.js`、`src/server/handoff-decisions.js` | 作業中の試作品と、目録、シナリオ、最新の証拠の要約、構成とツールと前提と場面、最新の場面の回しの要約を `handoffs/` に書き出す。形式 4 では、目的の文書(`.studio/intent.json`)、設計の段ごとの決定と理由(`design.json`)、質の見直しの表(`quality.js` の `readQuality`)、人に見せた答え(`show.json`)、AI 構成書と承認の記録(`reviews/`。書き出す `app/` の指紋と比べる)、既定の素材の出典とライセンス(`materials/default/`)も読んで入れる。読むだけで何も動かさない。秘密らしい文字列で止めたときは、誤りの答えに場所(`places`: ファイル、行、種類。値は入れない)を付け、画面が ⬢ の形で場所を出す。形は [handoff.md](../handoff.md) |
+| 引き継ぎ | `src/server/handoff.js`、`src/server/handoff-decisions.js`、`src/server/data-export.js` | 作業中の試作品と、目録、シナリオ、最新の証拠の要約、構成とツールと前提と場面、最新の場面の回しの要約を `handoffs/` に書き出す。形式 4 では、目的の文書(`.studio/intent.json`)、設計の段ごとの決定と理由(`design.json`)、質の見直しの表(`quality.js` の `readQuality`)、人に見せた答え(`show.json`)、AI 構成書と承認の記録(`reviews/`。書き出す `app/` の指紋と比べる)、既定の素材の出典とライセンス(`materials/default/`)も読んで入れる。選んだデータの案(形 2)からは、`data-export.js` が PostgreSQL の表を作る文と Mermaid の ER 図を決まった手順で作り、`database/` に入れる。読むだけで何も動かさない。秘密らしい文字列で止めたときは、誤りの答えに場所(`places`: ファイル、行、種類。値は入れない)を付け、画面が ⬢ の形で場所を出す。形は [handoff.md](../handoff.md) |
 | 本物の AI の同意 | `src/server/real-ai.js` | 本物の AI を使う前の同意を、メモリーに 1 つ持つ。作る AI(`BuildRequests.start`、接続が Claude Code のとき)と、プロダクト内 AI の本物の接続への口(`AiSessions.useReal`。切り替えと観察)が、使う前に確かめ、同意の前は `consent-required` で断る。同意のカードの中身(送るもの、送り先、料金の文と上限、「詳しく」)を `/api/real-ai` で返す |
 | 調子の決まり | `src/server/tone.js` | [vision.md の 7 節](../vision.md#7-調子と声)の調子を、AI に渡す決まりの文にしたもの。作る AI(`claude-args.js`)、試作品の中の言い方の係(`product-ai/claude-code.js`)、模擬のエージェント(`sim/agent-claude-code.js`)の決まりに足す。頼みで、守らせる検査はしない |
 | 伏せる | `src/server/redact.js` | 記録と表示の前に、秘密らしい文字列と個人のデータを伏せる。書き出す前に秘密を探す |
@@ -297,7 +297,7 @@ sequenceDiagram
 
 「案を作る」を押すと、案を出す AI に問題、使う人、場面、データの案と、構成と画面のおすすめをもらいます(`design.js` の `start`、`design-ai.js`)。起動の形は聞き出す AI と同じです(`structured-ai.js`)。構成の選択肢は Studio のデータです(`review/options.json`)。AI は勧めるだけで、まだ動かない形は勧められません。同意の前と AI を使えないときは AI を呼ばず、Studio の決まった案を出します。
 
-データの段の案は `data-design.js` が整えます。番号(主キー)とつながりの番号(外部キー)を付け、先のないつながりと重なる名前を捨て、整理の板のデータの欄で載っていないものを「聞いたことのメモ」に足します(`shapeDataOption`、`dataDesignProblems`)。案ごとの載り方は画面に渡すときに整理の板と比べます(`dataCoverage`)。同じときに、案と整理の板から AI が読むデータの棚の下書きを作り、RAG の判定を付けます(`data-shelf.js` の `shelfFromDataDesign`、`judgeRag`。問いの文は `review/options.json` の `rag`)。ファイルには残しません。図は画面が SVG で描きます。外の部品は使いません。
+データの段の案は `data-design.js` が整えます。番号(主キー)とつながりの番号(外部キー)を付け、先のないつながりと重なる名前を捨て、整理の板のデータの欄で載っていないものを「聞いたことのメモ」に足します(`shapeDataOption`、`dataDesignProblems`)。案の形は DB に寄らない「形 2」です。必ず入るか、重ならないか、選ぶものの候補、つながりの種類、表の持ち主、型、英語の名前、索引、既定の値を持ちます。案を出す AI は、1 回の呼び出しで、項目ごとの必ず入るか、重ならないか、選ぶものの候補、つながりの種類、英語の名前の下書きも返します(`design-ai.js` の `DESIGN_SCHEMA`)。多対多のつながりには Studio が間の表を足し、英語の名前の重なりと予約語も Studio が直します。禁止の語の検査は、候補と英語の名前にも効きます(`aiDataOptions`)。架空のデータは候補から選び、重ならない項目は行ごとに違う値にします(`sampleData`)。task 31 より前の形 1 の案は、`design.json` を読むときに形 2 に直します(`toDataModel`。決めていない語は `null`)。形は [data-platform.md の 1 節](../design/data-platform.md#1-正にする形canonical-model)にあります。案ごとの載り方は画面に渡すときに整理の板と比べます(`dataCoverage`)。同じときに、案と整理の板から AI が読むデータの棚の下書きを作り、RAG の判定を付けます(`data-shelf.js` の `shelfFromDataDesign`、`judgeRag`。問いの文は `review/options.json` の `rag`)。ファイルには残しません。図は画面が SVG で描きます。外の部品は使いません。
 
 人が案を選ぶと(`choose`)、Studio が場面を `app/evals/design-*.json` に、選んだデータ設計の架空のデータを `app/data/design-data.json` に(`sampleData`)、構成を `app/composition.json` と、それが読むファイルに書きます(`syncFiles`)。単一エージェントとマスターとサブでは、選んだデータ設計の表ごとに探すツール(`op: "search"`)を `app/studio-tools.json` に、ツールが読む表の行を `app/data/design-table-<番号>.json` に書きます(`design.js` の `dataTools`。[ai-architecture-review.md の 16 節](../design/ai-architecture-review.md#16-426-で決めたこと))。ファイルの名前は Studio が決め、AI と人の文は JSON の値にしか入れません。書くのは、作る AI、ビルド、版の操作のない間だけです(`store.claimVersions`)。Studio が書いた覚えのない中身のファイルと、ふつうのファイルでないものには触りません。書いた後に検査と表示の準備を回し、通らなければ元に戻して断ります。
 
@@ -444,7 +444,7 @@ Claude Code の接続も、抽出と言い方の 2 種の呼び出し(`claude -p
 | `projects/<id>/.studio/handoff-notes.json` | 引き継ぎのメモ | Studio |
 | `projects/<id>/.studio/intent.json` | 目的の文書。1 文、聞き方の深さ、問いと答え、文書、推測で埋めた項目、決めた時刻か飛ばした時刻 | Studio(作る AI と聞き出す AI は書けない) |
 | `projects/<id>/.studio/organize.json` | 整理の板。要点、5 つの欄の項目と元の要点、聞くこと、人が消したもの、確かめた時刻 | Studio(作る AI と整理する AI は書けない) |
-| `projects/<id>/.studio/design.json` | 設計の案内。6 つの段の案(データ設計を含む)、選んだ案、捨てた案、理由、場面の一覧、Studio が書いたファイルの指紋、決めた時刻か飛ばした時刻 | Studio(作る AI と案を出す AI は書けない) |
+| `projects/<id>/.studio/design.json` | 設計の案内。6 つの段の案(データ設計を含む。データの案は形 2)、選んだ案、捨てた案、理由、場面の一覧、Studio が書いたファイルの指紋、決めた時刻か飛ばした時刻 | Studio(作る AI と案を出す AI は書けない) |
 | `projects/<id>/.studio/reviews/<審査の ID>/architecture.json`、`files/`、`current.json`、`skipped.json` | AI 構成書。4 つの審査の中身、場面の指紋、項目ごとの指紋、承認した人と時刻と指紋、承認の時刻、関門 GA で止めた印。`files/` は承認した構成のファイルの写し。前の審査は消さない | Studio(作る AI は書けない) |
 | `projects/<id>/.studio/project.json` の `review` | 審査が要るか(`required`)、飛ばしたか(`skipped`)。書いていない試作品は審査なし | Studio |
 | `projects/<id>/.studio/share.json` | その場の共有。中継のサーバーの宛先、会の ID、会の鍵、Studio の札、招いた人(呼び名、役、札、署名の鍵の秘密の側と公開の側)、当てた書き込みの番号と結果 | Studio(作る AI は書けない) |

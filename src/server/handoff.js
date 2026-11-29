@@ -32,6 +32,7 @@ import {
 } from './handoff-decisions.js';
 import { closingReadmeLines, describeClosing, describeDataDesign, readBoard, readComments, readOwners, redactClosing } from './closing.js';
 import { readFixRecords } from './comments.js';
+import { dataDesignExports } from './data-export.js';
 import { FIX_RECORDS_DIR } from './meeting.js';
 import { readTimeline } from './timeline.js';
 
@@ -1345,6 +1346,8 @@ export class ProjectHandoffs {
           stages: await exportStages(paths, createdAt),
         }),
       );
+      // データ設計の DDL と ER 図(data-platform.md の D3)。伏せた後の形 2 から、決まった手順で作る
+      const dataDesign = { ...closing.dataDesign, ...dataDesignExports(closing.dataDesign) };
       const manifest = {
         format: HANDOFF_FORMAT,
         formatVersion: HANDOFF_FORMAT_VERSION,
@@ -1373,7 +1376,7 @@ export class ProjectHandoffs {
         review,
         // 会の終わりの成果物(K5)。要件の文書、データ設計、直した記録の一覧と、7 つの成果物の状態、構成の図、未決事項の持ち主と期日
         requirements: closing.requirements,
-        dataDesign: closing.dataDesign,
+        dataDesign,
         fixRecords: closing.fixRecords,
         closing: { present: closing.present, ready: closing.ready, deliverables: closing.deliverables, figure: closing.figure, openItems: closing.openItems, unowned: closing.unowned, timeline: closing.timeline, notErasable: closing.notErasable },
         ai: definition
@@ -1429,6 +1432,9 @@ export class ProjectHandoffs {
               [MATERIAL_FILES.css, material.css],
             ]
           : []),
+        // データ設計の表を作る文と ER 図。選んだ案があるときだけ
+        ...(dataDesign.ddl ? [[dataDesign.ddl.file, dataDesign.ddl.text]] : []),
+        ...(dataDesign.er ? [[dataDesign.er.file, dataDesign.er.text]] : []),
         ...(material || guides || packages ? [[MATERIAL_FILES.source, `${JSON.stringify(materialSourceCopy(material?.source ?? guides?.source ?? packages?.source ?? {}), null, 2)}\n`]] : []),
         // 既定の素材の出典の記録とライセンスの文(Studio の materials/default/ の写し)
         ...(defaultMaterial ? await defaultMaterialFiles() : []),

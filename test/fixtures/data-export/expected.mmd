@@ -1,0 +1,36 @@
+erDiagram
+  %% 「(外)」の表は外のシステムが持つ。DDL には出さない
+  enrollments["申し込み"] {
+    integer id PK "番号"
+    integer learners_id FK "受講する人の番号。必ず入る"
+    text status "状態。必ず入る。候補: 受付 / 取り消し / 先生's 確認"
+    timestamptz applied_at "申込日時。必ず入る"
+    text memo "メモ"
+  }
+  learners["受講する人"] {
+    integer id PK "番号"
+    integer members_id FK "会員の台帳の番号"
+    varchar nickname "呼び名。必ず入る"
+    varchar ticket_code UK "受講の券。必ず入る"
+  }
+  courses["講座"] {
+    integer id PK "番号"
+    text title "題。必ず入る"
+    date held_on "開く日。必ず入る"
+    integer capacity "定員。必ず入る"
+    numeric fee "料金"
+    jsonb belongings "持ち物"
+  }
+  members["会員の台帳(外)"] {
+    integer id PK "番号"
+    text member_code "会員の印。必ず入る"
+  }
+  table_5["講座と受講する人"] {
+    integer id PK "番号"
+    integer courses_id FK "講座の番号。必ず入る"
+    integer learners_id FK "受講する人の番号。必ず入る"
+  }
+  learners ||--o{ enrollments : "申し込む"
+  members |o--o{ learners : "同じ人"
+  courses ||--o{ table_5 : "受ける"
+  learners ||--o{ table_5 : "受ける"
