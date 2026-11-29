@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { INSTALL_COMMAND, LAUNCH_ARGS, launchOptions, ObserverBrowser } from '../../src/observer/browser.js';
+import { chromiumInstalled, INSTALL_COMMAND, LAUNCH_ARGS, launchOptions, ObserverBrowser } from '../../src/observer/browser.js';
 import { Observer } from '../../src/observer/observe.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -126,6 +126,24 @@ test('入れ方の npm のスクリプトは、Playwright の Chromium を入れ
   assert.equal(INSTALL_COMMAND, 'npm run install:chromium');
   assert.match(pkg.scripts['install:chromium'], /^playwright-core install .*chromium$/);
   assert.equal(pkg.dependencies['playwright-core'], pkg.devDependencies['@playwright/test']);
+});
+
+test('Chromium が入っているかを、起動せずに置き場のフォルダーで見る', async () => {
+  const registry = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-browsers-'));
+  try {
+    const executablePath = () => path.join(registry, 'chromium-1', 'chrome-linux64', 'chrome');
+    assert.equal(chromiumInstalled({ executablePath }), false);
+    // 観察が使う headless shell の版は、playwright-core の browsers.json のもの
+    const browsers = JSON.parse(await fs.readFile(path.join(ROOT, 'node_modules', 'playwright-core', 'browsers.json'), 'utf8')).browsers;
+    const shell = browsers.find((browser) => browser.name === 'chromium-headless-shell');
+    await fs.mkdir(path.join(registry, `chromium_headless_shell-${shell.revision}`));
+    assert.equal(chromiumInstalled({ executablePath }), true);
+    // 置き場の形がわからないときは、決めつけない
+    assert.equal(chromiumInstalled({ executablePath: () => path.join(registry, 'other', 'chrome') }), null);
+    assert.equal(chromiumInstalled({ executablePath: () => { throw new Error('知らない'); } }), null);
+  } finally {
+    await fs.rm(registry, { recursive: true, force: true });
+  }
 });
 
 test('ビルドに失敗していれば、ブラウザを起動せずに failed を返す', async () => {

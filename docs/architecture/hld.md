@@ -452,6 +452,12 @@ Claude Code の接続も、抽出と言い方の 2 種の呼び出し(`claude -p
 
 置き場の場所と変え方は [configuration.md](../configuration.md#データの置き場) にあります。
 
+Studio のコードの置き場(clone したフォルダーか、npm のパッケージとして入れた `node_modules/@jyoka/prototype-studio/`)には、動いている間は書きません。
+読むだけの場所に入れても動きます。見本の試作品は、ここから `STUDIO_HOME` へ写し、持ち主が書けるようにします(`projects.js`)。
+試作品が import する同梱のライブラリ(react など)は、clone では Studio の `node_modules/` から読みます。
+パッケージとして入れたときは、npm が依存を上の `node_modules/` にまとめるので、そこからも読みます(`config.js` の `bundledModuleDirs`)。
+使えるライブラリの名前の制限(ADR 0001 の「ビルド」)は変わりません。
+
 ## 6. 外部の呼び出しと費用
 
 | 呼び出し先 | いつ | 費用 |
@@ -464,7 +470,7 @@ Claude Code の接続も、抽出と言い方の 2 種の呼び出し(`claude -p
 | Claude Code の CLI(整理する AI) | 整理の板で同意した後、「整理する」を押すたび。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 120 秒、$0.3 まで。1 回押して 2 回まで |
 | Claude Code の CLI(案を出す AI) | 設計の案内で同意した後、「案を作る」か「案を作り直す」を押すたび。`STUDIO_ALLOW_CLAUDE_CODE=0` では呼ばない | 同上。1 回の呼び出しは 120 秒、$0.3 まで(仮。実モデルでは測っていない)。1 回押して 2 回まで |
 | 中継のサーバー | `STUDIO_RELAY_URL` を決めて「共有を始める」を押した試作品だけ。包んだ写しを置くのと、参加者の書き込みを受け取る | なし。モデルを呼ばない。手元(テストの中)で起こす。外のサービスは契約していない |
-| Playwright の Chromium(観察器) | 観察するとき。`npm run install:chromium` で入れたもの | なし。モデルを呼ばない。AI の要求は、呼ぶ側が渡す関数に渡す |
+| Playwright の Chromium(観察器) | 観察するとき。`npm run install:chromium`(パッケージから入れたときは `prototype-studio install-browser`)で入れたもの | なし。モデルを呼ばない。AI の要求は、呼ぶ側が渡す関数に渡す |
 | Claude Code の CLI(プロダクト内 AI) | 画面で同意して切り替えたとき。`STUDIO_ALLOW_CLAUDE_CODE=0` では選べない | 同上。1 ターンは抽出と言い方の 2 種の呼び出し。1 回の呼び出しは 90 秒、$0.1 まで。上限は下の 3 つ |
 
 プロダクト内 AI の実モデルの呼び出しの上限(利用者が 2026-10-28 に決めた値):

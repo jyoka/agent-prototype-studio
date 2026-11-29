@@ -5,9 +5,10 @@
 | 出るもの | すること |
 |---|---|
 | ターミナルに「Node.js 22 以上が要ります」 | Node.js を入れ直す |
-| ターミナルに「必要な部品が入っていません」 | `npm install` を実行してから `npm start` |
-| 作る会話に「試作品を開いて確かめることはできませんでした。この PC には、試作品を開いて確かめるためのブラウザーが入っていません」と出る。依頼の「開発者向け: 操作の詳細」に「Playwright の Chromium が見つかりません」と出る(観察の結果は `unverified`) | Studio のフォルダーで `npm run install:chromium` を実行する(約 200 MB をダウンロードする)。観察器は Playwright の Chromium だけを使い、利用者の Chrome や Edge は使わない。`npm install` で Playwright の版が変わったときも、入れ直す |
+| ターミナルに「必要な部品が入っていません」 | `npm install` を実行してから `npm start`。パッケージから入れたときは、入れたフォルダーで `npm install` をし直してから `npx prototype-studio` |
+| 作る会話に「試作品を開いて確かめることはできませんでした。この PC には、試作品を開いて確かめるためのブラウザーが入っていません」と出る。依頼の「開発者向け: 操作の詳細」に「Playwright の Chromium が見つかりません」と出る(観察の結果は `unverified`) | Studio のフォルダーで `npm run install:chromium` を実行する(約 200 MB をダウンロードする)。パッケージから入れたときは、入れたフォルダーで `npx prototype-studio install-browser`([usage.md の「パッケージから入れる」](usage.md#パッケージから入れるclone-しない))。観察器は Playwright の Chromium だけを使い、利用者の Chrome や Edge は使わない。`npm install` で Playwright の版が変わったときも、入れ直す |
 | 作る会話に「試作品を開いて確かめるためのブラウザーを起動できませんでした」と出る。仕組みの引き出しに「Chromium を起動できませんでした」と出る | `npm run install:chromium` で入れ直す。続くときは、仕組みの引き出しの理由の括弧の中の文を確かめる |
+| 起動のときに、ターミナルに「自動の確かめに使うブラウザーが入っていません」 | 出ている命令(clone なら `npm run install:chromium`、パッケージなら `npx prototype-studio install-browser`)で入れる。入れなくても、試す、保存、本番開発への引き継ぎは使える |
 | 観察の結果が「未確認」で、理由に「試作品のビルドを開けませんでした」 | 観察の間に作り直された。もう一度観察する |
 | ターミナルに「ポート 4317 は使われています」 | 別のターミナルで Studio が動いていないか確かめる。他のアプリが使っているなら、番号を変えて起動する([configuration.md の「環境変数」](configuration.md#環境変数))。プレビュー用の 4318 は `STUDIO_PREVIEW_PORT` |
 | 画面に「鍵がありません」「鍵が合いません」 | ターミナルに出た最新の URL(`#token=` を含む)を開き直す。起動し直すたびに鍵は変わる |

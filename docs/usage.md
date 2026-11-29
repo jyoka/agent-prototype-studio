@@ -65,6 +65,41 @@ Studio の使い方の全部です。README の「使い方」は最初の 1 分
 12. 相手の会社のエージェントがツールを呼ぶ形を試すときは、「バイト探し(架空・AI と話せる)」を選ぶ。下の[「トーク風の画面で試す(架空のバイト探し)」](#トーク風の画面で試す架空のバイト探し)。
 13. 止めるときは、ターミナルで Ctrl+C を押す。
 
+### パッケージから入れる(clone しない)
+
+リポジトリを clone しないで、npm のパッケージ `@jyoka/prototype-studio` として入れられる。
+今は npm に公開していない。作る人から tarball(`jyoka-prototype-studio-0.1.0.tgz`)を受け取って入れる。
+公開するかは、まだ決めていない。公開した後は、tarball の代わりに `@jyoka/prototype-studio` と書く。
+
+1. 空のフォルダーを作って移り、tarball を置く。
+2. 入れる。npm が「esbuild の install scripts を止めた」と出しても、そのまま使える(esbuild の本体は別のパッケージで入る)。
+
+   ```sh
+   npm init -y
+   npm install ./jyoka-prototype-studio-0.1.0.tgz
+   ```
+
+3. 初回だけ、自動の確かめに使うブラウザー(Playwright の Chromium、約 200 MB)を入れる。clone の `npm run install:chromium` と同じものを、同じ置き場(既定は `~/.cache/ms-playwright`)に入れる。
+
+   ```sh
+   npx prototype-studio install-browser
+   ```
+
+4. 起動する。偽接続で試すときは、clone のときと同じく `STUDIO_AGENT=fake` を付ける。環境変数は clone のときと同じ([configuration.md の「環境変数」](configuration.md#環境変数))。
+
+   ```sh
+   STUDIO_AGENT=fake npx prototype-studio
+   ```
+
+- `npx prototype-studio --help` で、使い方と引数の一覧が出る。引数は `install-browser`、`--help`、`--version` だけ。
+- データ(試作品、版、引き継ぎ)は `STUDIO_HOME`(既定は `~/PrototypeStudio`)に置く。入れたフォルダー(`node_modules/`)には書かない。読むだけの場所に入れても動く。
+- ブラウザーを入れていないと、起動のときにターミナルに「自動の確かめに使うブラウザーが入っていません」と、入れる命令が出る。入れなくても、試す、保存、本番開発への引き継ぎは使える。
+- `npm install -g ./jyoka-prototype-studio-0.1.0.tgz` で入れたときは、`npx` を付けずに `prototype-studio` で動かす。
+
+tarball を作るときは、clone したフォルダーで `npm pack` を実行する。入るのは、動かすのに要るもの(`bin/`、`src/`、`materials/`、`samples/`、`README.md`、`package.json`)だけ。
+中身は `package.json` の `files` で決める。docs、画像、テストは入らない。`npm pack --dry-run` で一覧を見られる。
+画面をビルドする手順を足すときは、`prepack` のスクリプトにする。`npm pack` の前に動き、作ったものを `files` に足せば入る。
+
 ## 目的を聞き出す(はじめの画面)
 
 あいまいな 1 文から、問いに答えて目的の文書を作ります。

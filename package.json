@@ -1,5 +1,5 @@
 {
-  "name": "agent-prototype-studio",
+  "name": "@jyoka/prototype-studio",
   "version": "0.1.0",
   "private": true,
   "description": "See how your idea works as an AI product, test it, and approve the architecture before you build.",
@@ -10,6 +10,16 @@
   },
   "bin": {
     "prototype-studio": "bin/studio.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "materials/",
+    "samples/",
+    "!samples/*/.studio/"
+  ],
+  "publishConfig": {
+    "access": "restricted"
   },
   "scripts": {
     "start": "node bin/studio.js",
