@@ -58,7 +58,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar-row">
-        <h1>Prototype Studio</h1>
+        <h1>LiveBuild</h1>
         <ProjectSwitch />
         <div className="topbar-end">
           <span id="connection" className="connection" data-state="checking" hidden></span>

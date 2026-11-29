@@ -8,8 +8,8 @@
   const LANG_KEY = 'prototype-studio-site-lang';
   const THEME_KEY = 'prototype-studio-site-theme';
   const TITLES = {
-    ja: 'Prototype Studio: 思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。',
-    en: 'Prototype Studio: See how your idea works as an AI product, test it, and approve the architecture before you build.',
+    ja: 'LiveBuild: お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。',
+    en: "LiveBuild: Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.",
   };
   // 言葉で切り替える属性。HTML には日本語を書き、英語は data-en-<属性> に書く
   const ATTRS = ['alt', 'aria-label', 'title'];

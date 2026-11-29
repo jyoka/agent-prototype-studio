@@ -1,8 +1,8 @@
 # 伝え方: 1 文、名前、機能の文、見た目
 
-Prototype Studio を外に伝えるときの土台です。README の絵、LP など、伝えるものを作るカードは、まずこれを読みます。
+LiveBuild(仮の名前。前の名前は Prototype Studio)を外に伝えるときの土台です。README の絵、LP など、伝えるものを作るカードは、まずこれを読みます。
 
-- 状態: 見た目は決めた(2026-10-29)。1 文は運営者が 2026-10-31 に決めた(task 416)。機能のカード、英語の言葉、絵の位置は task 417 で直した(2026-11-02)。task 394(2026-11-11)で「作っているもの」を畳み、機能のカード、分解の絵、バナー、画像を審査を含む本物の画面で撮り直した。名前は運営者が決める(2 節)。決まるまでは今の名前 `agent-prototype-studio` を使う
+- 状態: 見た目は決めた(2026-10-29)。1 文は運営者が 2026-10-31 に決めた(task 416)。機能のカード、英語の言葉、絵の位置は task 417 で直した(2026-11-02)。task 394(2026-11-11)で「作っているもの」を畳み、機能のカード、分解の絵、バナー、画像を審査を含む本物の画面で撮り直した。2026-11-29 に、運営者が名前を LiveBuild(仮)に、1 文を今の文に決めた([vision.md の 11 節](vision.md#11-成果物を動き続けるワークフローにする))。README、LP、バナーの名前と 1 文は、LiveBuild の前半の 5 枚目のカードで直した(2 節)
 - 置き場所: この文書と [`assets/brand/`](../assets/brand/)(`tokens.css`、`banner-dark.svg`、`banner-light.svg`)
 - LP: [`site/`](../site/README.md) に作った。公開はしない。手元で `npm run site` で開く
 - お手本は tuios の作りと書き方。文、絵、ロゴは写さない
@@ -10,10 +10,11 @@ Prototype Studio を外に伝えるときの土台です。README の絵、LP �
 
 ## 結論
 
-- 1 文は「**思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。**」。英語は「**See how your idea works as an AI product, test it, and approve the architecture before you build.**」
+- 名前は **LiveBuild**(仮)。「Prototype Studio」は製品の名前に使わない。前の名前が要る所(歴史、ファイルの名前)では、前の名前だと 1 度だけ書く。リポジトリ、パッケージ、コマンド、データの置き場の名前は、まだ変えない(2 節)
+- 1 文は「**お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。**」。英語は「**Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.**」
 - この 1 文を、README の冒頭、LP の見出し、フッター、GitHub の説明、バナーで、同じ文のまま使う。変えるときは全部を一度に変える
-- 1 文は目的を言う。承認の段(AI 構成の審査)は動くが、どの機能も人の確かめがまだなので、1 文のそばにそう書く。伝えるものには「今できること」と「作っているもの」を分けて書く。jyoka/tasks#394 で、作っていたものの多くを今できることに畳んだ
-- 機能は、名詞の見出しと 2 行の説明のカードで伝える。今できること 14 枚と、作っているもの 4 つ(3 節)。「部品のコードをつなぐ」は jyoka/tasks#427 で作ったので、作っているものから外した。素材をつなぐ機能(トークン、指針、部品のパッケージ)は、LP のカードにせず README の特長に書く
+- 1 文は目的を言う。作る、見せる、承認するの段は動くが、動かし続ける所(ADR 0006 の後半)はまだない。どの機能も人の確かめがまだなので、1 文のそばに両方を書く。伝えるものには「今できること」と「作っているもの」を分けて書く。jyoka/tasks#394 で、作っていたものの多くを今できることに畳んだ
+- 機能は、名詞の見出しと 2 行の説明のカードで伝える。今できること 14 枚と、作っているもの 5 つ(3 節)。「部品のコードをつなぐ」は jyoka/tasks#427 で作ったので、作っているものから外した。素材をつなぐ機能(トークン、指針、部品のパッケージ)は、LP のカードにせず README の特長に書く
 - 分解の絵は、AI の作りを 1 回のトークで見せ、7 つ目で人が承認する。本物の画面だけを使う(4 節)
 - 「理想の構成」と言わない。出すのは、日付と根拠のある、今日の一番良い推測と書く
 - 見た目は `assets/brand/tokens.css` の CSS の変数で決める。Studio の画面(`src/ui/studio.css`)と同じ A 製図のトークン([ui-ux-v2.md の 10 節](design/ui-ux-v2.md#10-色字部品の決まり))で、2026-11-18 に LP とバナーも移した(5 節)
@@ -21,18 +22,29 @@ Prototype Studio を外に伝えるときの土台です。README の絵、LP �
 
 ## 1. 1 文
 
-Studio が何で、何が違うかを 1 文で言い切る。運営者が 2026-10-31 に D に決めた(task 416)。
+LiveBuild が何で、何が違うかを 1 文で言い切る。運営者が 2026-11-29 に E に決めた([vision.md の 11 節](vision.md#11-成果物を動き続けるワークフローにする))。2026-10-31 から 2026-11-29 までは D を使った(task 416)。
 
 ### 案
 
 | 案 | 日本語 | 英語 | 判断 |
 |---|---|---|---|
-| D | 思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。 | See how your idea works as an AI product, test it, and approve the architecture before you build. | **採る** |
+| E | お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。 | Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running. | **採る**(2026-11-29)。10 の案から運営者が選んだ |
+| D | 思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。 | See how your idea works as an AI product, test it, and approve the architecture before you build. | 2026-10-31 から 2026-11-29 まで使った。成果物を、動き続けるワークフローに広げたので替えた |
 | A | AI エージェントの試作品を、作る前に、構成ごと手元で試して測る。 | Try and measure an AI agent prototype, whole setup included, on your machine before you build it. | 2026-10-29 から 2026-11-02 まで使った。「人が承認してから作る」が入らない |
 | B | AI エージェントの試作品を言葉で作り、守りの層まで手元で確かめる。 | Build an AI agent prototype in plain words, then check each guardrail layer on your machine. | 見送った。言葉で作る道具はほかにも多く、違いが伝わらない |
 | C | 本番を作る前に、AI エージェントの組み方を模擬して、場面ごとに比べる。 | Before you build, simulate how an AI agent is put together and compare it eval by eval. | 見送った。「試作品」と「手元」が抜け、何の道具かが分からない |
 
-### D を選んだ理由
+### E を選んだ理由
+
+- 何か: お客さんの問題を解く AI のワークフローを作る道具だと分かる。業種を言わない。どの業務にも使う
+- 何が違うか: 「その場で作り」で、お客さんとの会の中で作ることを言う。「承認してから動かし続ける」で、人が決めてから動かすことを言う
+- 4 つの段: 作る、見せる、承認する、動かし続けるが 1 文に入る
+- 長さ: 48 字。目安の 40 字を超えるが、4 つの段を読点で分けて読める
+
+### 前の文(D)を選んだ理由
+
+2026-10-31 に D を選んだときの理由。記録として残す。
+
 
 - 何か: 思いつきを AI プロダクトにしたときの「作り」を見せる道具だと分かる
 - 何が違うか: 「動かして測り」で測ることを言う。「人が承認してから作る」で、人が決めることを言う
@@ -41,9 +53,9 @@ Studio が何で、何が違うかを 1 文で言い切る。運営者が 2026-1
 
 ### 今できないことを書かないために
 
-「人が承認してから作る」の段(AI 構成の審査)は動く。ただし、どの機能も人の確かめ(初めての人や現場の会で使えるか)がまだ。1 文のそばに、確かめていないことを必ず書く。
+作る、見せる、承認するの段(目的の聞き出しから AI 構成の審査、人に見せるまで)は動く。動かし続ける所(会の後もワークフローを動かす土台。ADR 0006 の後半)は、まだない。どの機能も人の確かめ(初めての人や現場の会で使えるか)がまだ。1 文のそばに、作っていないことと、確かめていないことを必ず書く。
 
-- README と LP は、1 文の後の 2〜3 行で、動く範囲と、人の確かめがまだなことを言う
+- README と LP は、1 文の後の 2〜3 行で、動く範囲と、動かし続ける所がまだないことと、人の確かめがまだなことを言う
 - README と LP は「今できること」と「作っているもの」を分ける
 - 画像は本物の画面だけ。作っているものに画像を載せない
 
@@ -65,6 +77,10 @@ Studio が何で、何が違うかを 1 文で言い切る。運営者が 2026-1
 | 日本語 | 英語 |
 |---|---|
 | 思いつき | idea |
+| お客さん | client |
+| ワークフロー | workflow |
+| その場で(お客さんとの会の中で) | live |
+| 動かし続ける | keep it running |
 | AI の作り | AI architecture |
 | 試作品 | prototype |
 | 構成 | setup |
@@ -95,15 +111,43 @@ Studio が何で、何が違うかを 1 文で言い切る。運営者が 2026-1
 
 ## 2. 名前
 
-決めるのは運営者。決まるまでは今の名前で作る。
+運営者が 2026-11-29 に、名前を **LiveBuild**(仮)に決めた([vision.md の 11 節](vision.md#11-成果物を動き続けるワークフローにする))。前の名前「Prototype Studio」は試作品の道具に読め、できることを取り違えさせるため。
 
-| 案 | 中身 | 良い所 | 気になる所 |
-|---|---|---|---|
-| 1(おすすめ) | 今のまま。リポジトリと npm の名前は `agent-prototype-studio`、画面と文での呼び名は「Prototype Studio」 | 画面の見出し、コマンド(`prototype-studio`)、データの置き場(`~/PrototypeStudio`)、引き継ぎの README に、もう入っている。変える所がない | 一般の言葉の組み合わせで、検索で見つけにくい |
-| 2 | 短い製品名「Rehearse」(本番の前の通し稽古) | 「作る前に、構成ごと試す」と意味が合う。短い | データの置き場、コマンド、画面の名前を変える。今の利用者のデータの置き場が変わる |
-| 3 | 短い製品名「Maquette」(建てる前の模型) | 「試作品」と意味が合う | 英語圏以外では読み方が分かりにくい。2 と同じく変える所が多い |
+### 書き方の決まり
 
-おすすめは 1。公開の前に名前を変えるなら、データの置き場を移す手順を同じカードで作る。2 と 3 の名前が、npm、GitHub、商標でほかと重ならないかは、確かめていない(不明)。
+- 製品の名前は「LiveBuild」。「Prototype Studio」を製品の名前に使わない
+- 前の名前が要る所(歴史の記録、前の名前を含むファイルやコマンドの名前)では、「前の名前は Prototype Studio」と 1 度だけ書く
+- 業種に寄せない。LiveBuild は、どの業務にも使う土台。例と架空の題材も、業種を分けて置く
+- 「Studio」は、手元で起動する app の短い呼び名として、今は残す。コマンド、環境変数(`STUDIO_*`)、データの置き場と合わせるため。変えるかは、下の「まだ変えない所」と一緒に決める
+
+### このカードで変えた所(2026-11-29)
+
+| 場所 | 前 | 後 |
+|---|---|---|
+| README の冒頭(1 文、バナーの alt、何をするものかの文、作っているもの) | 前の 1 文(D) | 名前 LiveBuild と今の 1 文(E)。前の名前を 1 度書く |
+| `package.json` の `description` | 前の英語の 1 文 | 今の英語の 1 文。`name` は変えない |
+| バナー(`assets/brand/banner-*.svg`) | 名前 `agent-prototype-studio`、前の 1 文 | 名前 LiveBuild、今の 1 文。`<title>` にリポジトリの名前を残す |
+| LP(`site/index.html`、`site.js`、`llms.txt`、`favicon.svg`、`README.md`) | 名前 Prototype Studio、前の 1 文 | 名前 LiveBuild、今の 1 文。作っているものに「動き続けるワークフロー」を足した |
+| Studio の画面の上の帯の見出し(`src/ui/app/frame/TopBar.jsx` の `<h1>`) | Prototype Studio | LiveBuild |
+| この文書 | 前の 1 文、名前の案 | 今の 1 文と名前 |
+
+### まだ変えない所
+
+名前を変えるかは、別に決める。
+
+| 場所 | 今の名前 | 変えるときに要ること |
+|---|---|---|
+| リポジトリ(GitHub) | `jyoka/agent-prototype-studio` | LP と docs のリンク(`https://github.com/jyoka/agent-prototype-studio`)を全部直す |
+| パッケージ | `@jyoka/prototype-studio` | 入れ方の文(README、usage.md) |
+| コマンド | `prototype-studio`(`npx prototype-studio`) | 前のコマンドを残すかを決める |
+| データの置き場 | `~/PrototypeStudio`(`STUDIO_HOME` の既定) | 今の利用者のデータを移す手順を同じカードで作る |
+| 画面のほかの文 | タブの名前(`src/ui/index.html` の `<title>`)、共有の画面(`src/share-page/index.html` の `<title>`)、起動と停止のターミナルの文(`bin/studio.js`) | 画面とターミナルの文を変え、それを見る E2E(`test/e2e/launch.spec.js` など)も直す |
+| AI に渡す文 | 作る AI、聞き出す AI、案を出す AI、整理する AI、模擬のエージェント、調子の決まりの「Prototype Studio の」(`src/server/` の `claude-args.js`、`intent-ai.js`、`design-ai.js`、`organize-ai.js`、`tone.js`、`sim/agent-claude-code.js`、`product-ai/claude-code.js`) | AI の振る舞いが変わるかを、場面の回しで確かめる。同意のカードに出る文(`test/e2e/consent.spec.js`、`test/integration/consent.test.js`)も直す |
+| 引き継ぎの書き出し | 書き出す README の「Prototype Studio で作った」「Prototype Studio で開く」(`src/server/handoff.js`) | 引き継ぎの形(`docs/handoff.md`)と一緒に直す |
+| LP の言葉と見た目を残す鍵 | `localStorage` の `prototype-studio-site-lang`、`prototype-studio-site-theme`(`site/site.js`) | 変えると、選んだ言葉と見た目が 1 度消える |
+| docs の題と本文 | vision.md、prd.md、architecture/hld.md、design/ の各文書 | 文書ごとに直す。記録(`docs/evidence/`)と、前の設計の案(ui-ux-v2 の HTML の見本など)は、その時のまま残す |
+
+前に出していた名前の案(今のまま、Rehearse、Maquette)は採らなかった。LiveBuild が npm、GitHub、商標でほかと重ならないかは、確かめていない(不明)。
 
 ## 3. 機能のカード
 
@@ -151,10 +195,11 @@ Studio が何で、何が違うかを 1 文で言い切る。運営者が 2026-1
 | 本物の AI で案ごとに測る | 審査の画面から、構成の案ごとに本物の AI で場面を回して比べる。今の審査の画面から回せるのはお試しの AI だけで、本物の AI の数は試す欄の下の表かターミナルで回したときに出る。 | Measuring each proposal with the real model | Run evals for each setup proposal with the real model, right from the review screen. Today the review screen runs only the mock AI. Real-model numbers appear after you run them from the table under the try pane or in the terminal. | まだない(後のカード) |
 | AI の使いやすさの見直し | AI が試作品の画面を見て、使いやすさを判断する。質の見直しの表に行はあるが、今は「まだ見ていない」と出る。 | AI usability review | The AI looks at the prototype screens and judges usability. The quality review has a row for it, but today it says the item has not been checked. | まだない(後のカード) |
 | 何台もの PC で同時に作る | 何人もが自分の PC から同じ試作品にコメントし、同時に直す。整理の板の同時編集とコメントの承認は、手元の中継のサーバーで試せる形まで作った。人の確かめと、参加者の画面の試作品はまだ。 | Building together on several devices | Several people comment on and edit the same prototype from their own devices at the same time. Shared board editing and comment approval work with a local relay server. Checks with people and the prototype on participants’ screens are not done yet. | K7(一部) |
+| 動き続けるワークフロー | 会の後も、承認したワークフローを動かし続ける土台。お客さんの道具とのつなぎ、お客さんごとに分けて動かす作り、お客さんの人が読める見張りと知らせ。今できるのは、作って、見せて、承認するまで。 | Workflows that keep running | A platform that keeps an approved workflow running after the session, with links to the client's tools, separate running for each client, and monitoring and alerts the client's people can read. Today it stops at building, showing, and approval. | [ADR 0006](adr/0006-tech-stack-for-running-workflows.md) の後半(案) |
 
 ### 3 つの問い
 
-LP の「3 つの問い」は、Studio が何をするかを自分の言葉で書く。ほかの道具とは比べない。
+LP の「3 つの問い」は、LiveBuild が何をするかを自分の言葉で書く。ほかの道具とは比べない。
 個人のプロジェクトには、企業名とサービス名を書かない決まりがあるため(2026-11-06 に運営者が決めた)。
 
 - 問い: AI の作りを見せるか、人が承認するか、測るか
@@ -234,17 +279,17 @@ AI の作りを、1 回のトークで層に分けて見せ、7 つ目で人が�
 ## 6. バナー
 
 - ファイル: [`assets/brand/banner-dark.svg`](../assets/brand/banner-dark.svg)、[`assets/brand/banner-light.svg`](../assets/brand/banner-light.svg)。1280 × 640(GitHub の共有の絵の大きさ)
-- 中身: 名前 `agent-prototype-studio`、1 文(日本語と英語)、分解の絵の 6 層(ガードレールに「止めた」の印)と、その下の AI 構成の審査(「承認」の印)。審査は task 394 で足した
+- 中身: 名前 LiveBuild(`<title>` にはリポジトリの名前 `agent-prototype-studio` も書く)、1 文(日本語と英語)、分解の絵の 6 層(ガードレールに「止めた」の印)と、その下の AI 構成の審査(「承認」の印)。審査は task 394 で足した
 - 動きはない。外から読み込むものはない
 - 字は、見る人の OS の字で描かれる。字の形を固定したいとき(GitHub の共有の絵に上げるときなど)は、PNG に書き出す。書き出しはまだしていない
-- 名前が決まったら、2 つのファイルの名前の文字を差し替える
+- 名前は 2026-11-29 に LiveBuild に差し替えた。名前か 1 文を変えるときは、2 つのファイルを一度に変える
 
 README の一番上で、ダークとライトを `<picture>` で出し分けている(下の形。alt は README を見る)。
 
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg">
-  <img alt="agent-prototype-studio: 思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。" src="assets/brand/banner-light.svg">
+  <img alt="LiveBuild: お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。" src="assets/brand/banner-light.svg">
 </picture>
 ```
 
