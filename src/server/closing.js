@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { REVIEW_ITEMS, compositionFigure } from './architecture.js';
 import { COMMENTS_FILE, COMMENT_KINDS, COMMENT_STATUS_WORDS, FIX_RECORD_FORMAT, readFixRecords } from './comments.js';
-import { FIELD_KINDS } from './data-design.js';
+import { FIELD_KINDS, toDataModel } from './data-design.js';
 import { describeDesign, describePurpose, describeReview } from './handoff-decisions.js';
 import { IntentError } from './intent.js';
 import { FIX_RECORDS_DIR, NOT_ERASABLE } from './meeting.js';
@@ -169,13 +169,36 @@ export function describeRequirements({ purpose, board, comments = [], records = 
 export async function describeDataDesign(paths, board) {
   const record = await readJson(path.join(paths.studio, 'design.json'));
   const step = isObject(record?.steps?.data) ? record.steps.data : null;
-  const option = step && typeof step.chosen === 'string' ? objects(step.options).find((o) => o.id === step.chosen) ?? null : null;
+  const found = step && typeof step.chosen === 'string' ? objects(step.options).find((o) => o.id === step.chosen) ?? null : null;
+  // 形 1 の案も、読むときに形 2 に直す(data-design.js の toDataModel。設計の案内の読み込みと同じ道)
+  const option = found ? toDataModel(found) : null;
+  const sets = (value) => (Array.isArray(value) ? value.filter((set) => Array.isArray(set)).map((set) => set.filter((name) => typeof name === 'string')) : []);
   const entities = objects(option?.entities).map((entity) => ({
     name: str(entity.name),
     about: str(entity.about),
     writer: str(entity.writer),
     byStudio: entity.by === 'studio',
-    fields: objects(entity.fields).map((field) => ({ name: str(field.name), kind: str(field.kind), kindLabel: FIELD_KINDS[field.kind] ?? str(field.kind), ...(field.to ? { to: str(field.to) } : {}), examples: Array.isArray(field.examples) ? field.examples.filter((e) => typeof e === 'string') : [], sources: Array.isArray(field.sources) ? field.sources.filter((s) => typeof s === 'string') : [] })),
+    // 形 2 の語(D3)。持ち主、英語の名前、重ならない組、索引、多対多の間の表か
+    owner: entity.owner === 'external' ? 'external' : 'new',
+    physical: str(entity.physical) || null,
+    unique: sets(entity.unique),
+    indexes: sets(entity.indexes),
+    join: entity.join === true,
+    fields: objects(entity.fields).map((field) => ({
+      name: str(field.name),
+      kind: str(field.kind),
+      kindLabel: FIELD_KINDS[field.kind] ?? str(field.kind),
+      ...(field.to ? { to: str(field.to) } : {}),
+      examples: Array.isArray(field.examples) ? field.examples.filter((e) => typeof e === 'string') : [],
+      sources: Array.isArray(field.sources) ? field.sources.filter((s) => typeof s === 'string') : [],
+      // 形 2 の語(D3)。決めていないものは null
+      required: field.required ?? null,
+      unique: field.unique ?? null,
+      choices: Array.isArray(field.choices) ? field.choices.filter((c) => typeof c === 'string') : null,
+      type: isObject(field.type) ? field.type : null,
+      default: field.default ?? null,
+      physical: str(field.physical) || null,
+    })),
   }));
   const cited = new Set(entities.flatMap((entity) => entity.fields.flatMap((field) => field.sources)));
   const heard = (board?.items ?? []).filter((item) => item.column === 'data').map((item) => ({ id: item.id, text: item.text, onDesign: cited.has(item.id) }));
@@ -189,7 +212,7 @@ export async function describeDataDesign(paths, board) {
     source: typeof step?.source === 'string' ? step.source : null,
     decidedAt: typeof step?.decidedAt === 'string' ? step.decidedAt : null,
     entities,
-    links: objects(option?.links).map((link) => ({ from: str(link.from), to: str(link.to), label: str(link.label) })),
+    links: objects(option?.links).map((link) => ({ from: str(link.from), to: str(link.to), label: str(link.label), kind: link.kind === 'many-to-many' ? 'many-to-many' : 'one-to-many', ...(link.through ? { through: str(link.through) } : {}) })),
     heard,
   };
 }
@@ -343,8 +366,8 @@ export function redactClosing(closing) {
       detail: r(closing.dataDesign.detail),
       reason: r(closing.dataDesign.reason),
       note: r(closing.dataDesign.note),
-      entities: closing.dataDesign.entities.map((entity) => ({ ...entity, name: r(entity.name), about: r(entity.about), writer: r(entity.writer), fields: entity.fields.map((field) => ({ ...field, name: r(field.name), kindLabel: r(field.kindLabel), examples: field.examples.map(r), ...(field.to ? { to: r(field.to) } : {}) })) })),
-      links: closing.dataDesign.links.map((link) => ({ from: r(link.from), to: r(link.to), label: r(link.label) })),
+      entities: closing.dataDesign.entities.map((entity) => ({ ...entity, name: r(entity.name), about: r(entity.about), writer: r(entity.writer), unique: (entity.unique ?? []).map((set) => set.map(r)), indexes: (entity.indexes ?? []).map((set) => set.map(r)), fields: entity.fields.map((field) => ({ ...field, name: r(field.name), kindLabel: r(field.kindLabel), examples: field.examples.map(r), ...(field.to ? { to: r(field.to) } : {}), ...(Array.isArray(field.choices) ? { choices: field.choices.map(r) } : {}) })) })),
+      links: closing.dataDesign.links.map((link) => ({ ...link, from: r(link.from), to: r(link.to), label: r(link.label), ...(link.through ? { through: r(link.through) } : {}) })),
       heard: closing.dataDesign.heard.map((item) => ({ ...item, text: r(item.text) })),
     },
     figure: { ...closing.figure, nodes: closing.figure.nodes.map((node) => ({ ...node, label: r(node.label) })) },
@@ -396,6 +419,33 @@ function timelineReadmeLines(timeline) {
   return lines;
 }
 
+// つながりの文。多対多は間の表の名前も書く
+const linkWords = (l) => (l.kind === 'many-to-many' ? `いくつもの${oneLine(l.from)}と、いくつもの${oneLine(l.to)}(${oneLine(l.label)}。間の表「${oneLine(l.through)}」)` : `1 つの${oneLine(l.from)}に、いくつもの${oneLine(l.to)}(${oneLine(l.label)})`);
+
+// 文の中の ` の並びより長い囲みにする(名前に ``` があっても、囲みを閉じさせない)
+function fenced(text, lang) {
+  const longest = Math.max(0, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length));
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return [`${fence}${lang}`, ...String(text).trimEnd().split('\n'), fence];
+}
+
+// データ設計の DDL と ER 図(data-platform.md の D3)。handoff.js が dataDesign に足したときだけ書く
+function dataExportReadmeLines(dataDesign) {
+  const lines = [];
+  if (dataDesign.ddl) {
+    lines.push(
+      '#### 表を作る文(DDL、PostgreSQL)',
+      '',
+      `\`${dataDesign.ddl.file}\` と同じ文。Studio が選んだ案(形 2)から、決まった手順で作った。最初の 1 本だけで、試作品でも PostgreSQL でも流していない。${dataDesign.ddl.externalOmitted > 0 ? `外のシステムの表(${dataDesign.ddl.externalOmitted})は作らない。` : ''}型を決めていない項目は、種類から型を決めた(文は text、数は numeric、日付は date、選ぶものは text と CHECK)。`,
+      '',
+      ...fenced(dataDesign.ddl.text, 'sql'),
+      '',
+    );
+  }
+  if (dataDesign.er) lines.push('#### ER 図(Mermaid)', '', `\`${dataDesign.er.file}\` と同じ文。GitHub などでは図になる。`, '', ...fenced(dataDesign.er.text, 'mermaid'), '');
+  return lines;
+}
+
 export function closingReadmeLines(closing) {
   const { deliverables, requirements, dataDesign, fixRecords, openItems } = closing;
   const lines = [
@@ -424,11 +474,12 @@ export function closingReadmeLines(closing) {
   }
   lines.push('### データ設計', '');
   if (dataDesign.status === 'chosen' || dataDesign.status === 'stale') {
-    lines.push(`選んだ案: ${oneLine(dataDesign.title)}${dataDesign.status === 'stale' ? '(確かめ直しが要る)' : ''}。理由: ${oneLine(dataDesign.reason) || '(なし)'}。型と細かい決まりは会の後に決める。`, '');
+    lines.push(`選んだ案: ${oneLine(dataDesign.title)}${dataDesign.status === 'stale' ? '(確かめ直しが要る)' : ''}。理由: ${oneLine(dataDesign.reason) || '(なし)'}。決めていない型と細かい決まりは、会の後に決める。`, '');
     lines.push('| 覚えておくもの | 誰が書くか | 項目 |', '|---|---|---|');
     for (const entity of dataDesign.entities) lines.push(`| ${cell(entity.name)} | ${cell(entity.writer)} | ${cell(entity.fields.map(fieldWords).join('、'))} |`);
     lines.push('');
-    if (dataDesign.links.length > 0) lines.push(`つながり: ${dataDesign.links.map((l) => `1 つの${oneLine(l.from)}に、いくつもの${oneLine(l.to)}(${oneLine(l.label)})`).join('、')}`, '');
+    if (dataDesign.links.length > 0) lines.push(`つながり: ${dataDesign.links.map(linkWords).join('、')}`, '');
+    lines.push(...dataExportReadmeLines(dataDesign));
   } else lines.push(dataDesign.status === 'skipped' ? '設計の案内を飛ばしたので、データ設計はありません。' : 'データの案を選んでいません。', '');
   if (dataDesign.heard.length > 0) lines.push(`整理の板のデータの欄: ${dataDesign.heard.map((item) => `「${oneLine(item.text)}」${item.onDesign ? '' : '(案に載っていない)'}`).join('、')}`, '');
   lines.push('### 直した記録の一覧', '');
