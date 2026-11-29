@@ -1,0 +1,370 @@
+{
+  "title": "架空の料理教室",
+  "detail": "覚えておくもの 5 つ、つながり 3 つ",
+  "reason": "架空",
+  "entities": [
+    {
+      "name": "申し込み",
+      "about": "受講の申し込み",
+      "writer": "受講する人",
+      "fields": [
+        {
+          "name": "番号",
+          "kind": "key",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": true,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "id"
+        },
+        {
+          "name": "受講する人の番号",
+          "kind": "link",
+          "to": "受講する人",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "learners_id"
+        },
+        {
+          "required": true,
+          "choices": [
+            "受付",
+            "取り消し",
+            "先生's 確認"
+          ],
+          "name": "状態",
+          "kind": "choice",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "type": null,
+          "default": null,
+          "physical": "status"
+        },
+        {
+          "required": true,
+          "type": {
+            "name": "datetime"
+          },
+          "default": "now",
+          "physical": "applied_at",
+          "name": "申込日時",
+          "kind": "date",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null
+        },
+        {
+          "physical": "memo",
+          "name": "メモ",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "required": null,
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null
+        }
+      ],
+      "sources": [],
+      "owner": "new",
+      "physical": "enrollments",
+      "unique": [],
+      "indexes": [
+        [
+          "申込日時"
+        ]
+      ]
+    },
+    {
+      "name": "受講する人",
+      "about": "",
+      "writer": "受付の係",
+      "fields": [
+        {
+          "name": "番号",
+          "kind": "key",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": true,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "id"
+        },
+        {
+          "name": "会員の台帳の番号",
+          "kind": "link",
+          "to": "会員の台帳",
+          "examples": [],
+          "sources": [],
+          "required": null,
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "members_id"
+        },
+        {
+          "required": true,
+          "type": {
+            "name": "string",
+            "length": 40
+          },
+          "physical": "nickname",
+          "name": "呼び名",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "default": null
+        },
+        {
+          "required": true,
+          "unique": true,
+          "type": {
+            "name": "string",
+            "length": 12
+          },
+          "physical": "ticket_code",
+          "name": "受講の券",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "choices": null,
+          "default": null
+        }
+      ],
+      "sources": [],
+      "owner": "new",
+      "physical": "learners",
+      "unique": [],
+      "indexes": []
+    },
+    {
+      "name": "講座",
+      "about": "",
+      "writer": "先生",
+      "fields": [
+        {
+          "name": "番号",
+          "kind": "key",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": true,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "id"
+        },
+        {
+          "required": true,
+          "physical": "title",
+          "name": "題",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null
+        },
+        {
+          "required": true,
+          "physical": "held_on",
+          "name": "開く日",
+          "kind": "date",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null
+        },
+        {
+          "required": true,
+          "type": {
+            "name": "integer"
+          },
+          "default": "zero",
+          "physical": "capacity",
+          "name": "定員",
+          "kind": "number",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null
+        },
+        {
+          "type": {
+            "name": "decimal",
+            "precision": 8,
+            "scale": 0
+          },
+          "physical": "fee",
+          "name": "料金",
+          "kind": "number",
+          "examples": [],
+          "sources": [],
+          "required": null,
+          "unique": null,
+          "choices": null,
+          "default": null
+        },
+        {
+          "type": {
+            "name": "json"
+          },
+          "physical": "belongings",
+          "name": "持ち物",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "required": null,
+          "unique": null,
+          "choices": null,
+          "default": null
+        }
+      ],
+      "sources": [],
+      "owner": "new",
+      "physical": "courses",
+      "unique": [
+        [
+          "題",
+          "開く日"
+        ]
+      ],
+      "indexes": []
+    },
+    {
+      "name": "会員の台帳",
+      "about": "",
+      "writer": "会員の係",
+      "fields": [
+        {
+          "name": "番号",
+          "kind": "key",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": true,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "id"
+        },
+        {
+          "required": true,
+          "physical": "member_code",
+          "name": "会員の印",
+          "kind": "text",
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null
+        }
+      ],
+      "sources": [],
+      "owner": "external",
+      "physical": "members",
+      "unique": [],
+      "indexes": []
+    },
+    {
+      "name": "講座と受講する人",
+      "about": "「講座」と「受講する人」の、いくつもといくつものつながりを持つ間の表です。Studio が足しました。",
+      "writer": "Studio",
+      "fields": [
+        {
+          "name": "番号",
+          "kind": "key",
+          "examples": [],
+          "sources": [],
+          "required": true,
+          "unique": true,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "id"
+        },
+        {
+          "name": "講座の番号",
+          "kind": "link",
+          "to": "講座",
+          "required": true,
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "courses_id"
+        },
+        {
+          "name": "受講する人の番号",
+          "kind": "link",
+          "to": "受講する人",
+          "required": true,
+          "examples": [],
+          "sources": [],
+          "unique": null,
+          "choices": null,
+          "type": null,
+          "default": null,
+          "physical": "learners_id"
+        }
+      ],
+      "sources": [],
+      "unique": [
+        [
+          "講座の番号",
+          "受講する人の番号"
+        ]
+      ],
+      "by": "studio",
+      "join": true,
+      "owner": "new",
+      "physical": "table_5",
+      "indexes": []
+    }
+  ],
+  "links": [
+    {
+      "from": "受講する人",
+      "to": "申し込み",
+      "label": "申し込む",
+      "kind": "one-to-many"
+    },
+    {
+      "from": "講座",
+      "to": "受講する人",
+      "label": "受ける",
+      "kind": "many-to-many",
+      "through": "講座と受講する人"
+    },
+    {
+      "from": "会員の台帳",
+      "to": "受講する人",
+      "label": "同じ人",
+      "kind": "one-to-many"
+    }
+  ],
+  "added": [],
+  "id": "cooking-1"
+}
