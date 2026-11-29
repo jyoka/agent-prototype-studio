@@ -1,19 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
-  <title id="title">agent-prototype-studio</title>
-  <desc id="desc">思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。 See how your idea works as an AI product, test it, and approve the architecture before you build.</desc>
+  <title id="title">LiveBuild(リポジトリの名前は agent-prototype-studio)</title>
+  <desc id="desc">お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。 Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.</desc>
   <rect width="1280" height="640" fill="#0F1113"/>
   <g font-family="system-ui, -apple-system, &quot;Hiragino Sans&quot;, &quot;Yu Gothic UI&quot;, &quot;Noto Sans JP&quot;, sans-serif">
     <g transform="translate(80 84)">
       <rect x="0" y="0" width="30" height="8" rx="3" fill="#8DB2FF"/>
       <rect x="0" y="11" width="30" height="8" rx="3" fill="#6FCF97"/>
       <rect x="0" y="22" width="30" height="8" rx="3" fill="#FF8A7A"/>
-      <text x="46" y="25" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" fill="#E7E9EC">agent-prototype-studio</text>
+      <text x="46" y="25" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" fill="#E7E9EC">LiveBuild</text>
     </g>
-    <text x="80" y="218" font-size="38" font-weight="700" fill="#E7E9EC">思いつきを AI プロダクトにすると、</text>
-    <text x="80" y="274" font-size="38" font-weight="700" fill="#E7E9EC">どんな作りになるか。</text>
-    <text x="80" y="330" font-size="38" font-weight="700" fill="#E7E9EC">動かして測り、人が承認してから作る。</text>
-    <text x="80" y="398" font-size="22" fill="#A2A9B1">See how your idea works as an AI product, test it,</text>
-    <text x="80" y="430" font-size="22" fill="#A2A9B1">and approve the architecture before you build.</text>
+    <text x="80" y="200" font-size="38" font-weight="700" fill="#E7E9EC">お客さんの問題を解く AI の</text>
+    <text x="80" y="256" font-size="38" font-weight="700" fill="#E7E9EC">ワークフローを、その場で作り、</text>
+    <text x="80" y="312" font-size="38" font-weight="700" fill="#E7E9EC">動かして見せ、承認してから</text>
+    <text x="80" y="368" font-size="38" font-weight="700" fill="#E7E9EC">動かし続ける。</text>
+    <text x="80" y="430" font-size="22" fill="#A2A9B1">Build an AI workflow that solves your client's problem,</text>
+    <text x="80" y="462" font-size="22" fill="#A2A9B1">live. Show it running, get it approved,</text>
+    <text x="80" y="494" font-size="22" fill="#A2A9B1">and keep it running.</text>
     <path d="M 864 118 V 570" stroke="#2B3036" stroke-width="2" stroke-dasharray="4 6"/>
     <g transform="translate(880 92)">
       <rect width="320" height="52" rx="8" fill="#171A1D" stroke="#2B3036" stroke-width="1"/>

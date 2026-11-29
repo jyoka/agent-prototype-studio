@@ -10,8 +10,8 @@ import { ROOT } from './studio.js';
 // スマホの幅で横にはみ出さない、外への通信がない
 
 const REPO = 'https://github.com/jyoka/agent-prototype-studio';
-const JA = '思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。';
-const EN = 'See how your idea works as an AI product, test it, and approve the architecture before you build.';
+const JA = 'お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。';
+const EN = "Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.";
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 // 日本語と英語の両方を書いてあるので、文は見えている方(innerText)で比べる
@@ -87,7 +87,7 @@ test.describe('LP', () => {
     const { outside, failed } = watchRequests(page);
     await page.goto(site.url);
 
-    await expect(page.locator('h1')).toHaveText('Prototype Studio', SHOWN);
+    await expect(page.locator('h1')).toHaveText('LiveBuild', SHOWN);
     await expect(page.locator('#sentence')).toHaveText(JA, SHOWN);
     await expect(page.locator('.foot-line')).toHaveText(JA, SHOWN);
     const actions = page.locator('.hero-actions a');
@@ -293,7 +293,7 @@ test.describe('LP', () => {
     await expect(page.locator('#features .section-head')).toContainText('人の確かめ(初めての人や現場の会で使えるか)は、まだです', SHOWN);
 
     const building = page.locator('#building .building-item');
-    const names = ['人の確かめと現場の通し', '本物の AI で案ごとに測る', 'AI の使いやすさの見直し', '何台もの PC で同時に作る'];
+    const names = ['人の確かめと現場の通し', '本物の AI で案ごとに測る', 'AI の使いやすさの見直し', '何台もの PC で同時に作る', '動き続けるワークフロー'];
     await expect(building.locator('h3')).toHaveText(names, SHOWN);
     // どの項目にも「作っている」の印があり、絵と押す先はない(想像図を本物の画面として載せない)
     await expect(page.locator('#building .building-tag')).toHaveText(Array(names.length).fill('作っている'), SHOWN);
@@ -325,7 +325,7 @@ test.describe('LP', () => {
     await expect(page.locator('#questions h2')).toHaveText('3 つの問い', SHOWN);
     await expect(page.locator('.axes tbody th')).toHaveText(['AI の作りを見せるか', '人が承認するか', '測るか'], SHOWN);
     // 列は「問い」と Studio の 2 つだけ。名前を伏せたほかの道具の欄も置かない
-    await expect(page.locator('.axes thead th')).toHaveText(['問い', 'Prototype Studio'], SHOWN);
+    await expect(page.locator('.axes thead th')).toHaveText(['問い', 'LiveBuild'], SHOWN);
     for (let i = 0; i < 3; i += 1) await expect(rows.nth(i).locator('td')).toHaveCount(1);
     await expect(page.locator('#questions')).not.toContainText(/ほかの道具|一般的な道具|記載なし/, SHOWN);
     await expect(rows.nth(1).locator('td')).toContainText('承認する。', SHOWN);
@@ -354,7 +354,7 @@ test.describe('LP', () => {
     await expect(page.locator('#sentence')).toHaveText(EN, SHOWN);
     await expect(page.locator('.hero-actions a')).toHaveText(['Get started', 'Watch it run', 'GitHub'], SHOWN);
     await expect(page.locator('#lang-toggle')).toHaveText('日本語', SHOWN);
-    await expect(page).toHaveTitle(`Prototype Studio: ${EN}`);
+    await expect(page).toHaveTitle(`LiveBuild: ${EN}`);
     await expect(page.locator('.hero-shot img.on-light')).toHaveAttribute('alt', /^The Studio screen/);
 
     await page.locator('#theme-toggle').click();
