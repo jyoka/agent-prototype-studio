@@ -6,8 +6,8 @@ import { STUDIO_ROOT } from '../../src/server/config.js';
 
 // 伝え方の土台(docs/brand.md)が、README、package.json、バナー、画面の色と食い違わないことを確かめる
 
-const JA = '思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。';
-const EN = 'See how your idea works as an AI product, test it, and approve the architecture before you build.';
+const JA = 'お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。';
+const EN = "Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.";
 const BANNERS = ['assets/brand/banner-dark.svg', 'assets/brand/banner-light.svg'];
 
 const read = (file) => fs.readFile(path.join(STUDIO_ROOT, file), 'utf8');
@@ -26,7 +26,8 @@ test('1 文は README の太字、package.json の description、バナー、bra
   for (const file of BANNERS) {
     const svg = await read(file);
     assert.ok(svg.includes(`<desc id="desc">${JA} ${EN}</desc>`), file);
-    assert.ok(svg.includes('agent-prototype-studio'), file);
+    // 名前は LiveBuild(仮)。リポジトリの名前は変えていないので、title に残す
+    assert.ok(svg.includes('>LiveBuild</text>') && svg.includes('agent-prototype-studio'), file);
     // 見える文も同じ。<desc> だけを直して、絵の文が古いまま残らないように
     const lines = (size) => [...svg.matchAll(new RegExp(`<text x="80" y="\\d+" font-size="${size}"[^>]*>([^<]+)</text>`, 'g'))].map((m) => m[1]);
     assert.equal(lines(38).join(''), JA, file);
@@ -48,9 +49,9 @@ test('LP(site/)の見出しとフッターと llms.txt は、同じ 1 文を使�
   const llms = await read('site/llms.txt');
   assert.ok(llms.includes(`> ${JA}`) && llms.includes(`> ${EN}`));
   // タブの名前(HTML の title と、英語に切り替えたときの site.js の文)
-  assert.ok(html.includes(`<title>Prototype Studio: ${JA}</title>`));
+  assert.ok(html.includes(`<title>LiveBuild: ${JA}</title>`));
   const script = await read('site/site.js');
-  assert.ok(script.includes(`'Prototype Studio: ${JA}'`) && script.includes(`'Prototype Studio: ${EN}'`));
+  assert.ok(script.includes(`'LiveBuild: ${JA}'`) && script.includes(`"LiveBuild: ${EN}"`));
 });
 
 test('LP(site/)は外から何も読み込まない', async () => {
@@ -279,4 +280,17 @@ test('README の上: バナー、1 文、動く画像の順。特長の画面 6 
     assert.ok(headings.includes(anchor), `${doc}#${anchor} の節がありません`);
   }
   assert.match(features, /どの画像も、Studio が自分で撮ったものです\(`npm run media`/);
+});
+
+test('README、LP、バナー、画面の見出しの名前は LiveBuild。「Prototype Studio」は「前の名前は」の形でだけ書く(vision.md の 11 節)', async () => {
+  const files = ['README.md', 'site/index.html', 'site/site.js', 'site/llms.txt', 'site/favicon.svg', 'site/README.md', ...BANNERS, 'src/ui/app/frame/TopBar.jsx'];
+  for (const file of files) {
+    const text = await read(file);
+    const left = text.replaceAll('前の名前は Prototype Studio', '');
+    assert.doesNotMatch(left, /Prototype Studio/, file);
+  }
+  assert.match(await read('src/ui/app/frame/TopBar.jsx'), /<h1>LiveBuild<\/h1>/);
+  assert.match(await read('site/index.html'), /<h1 class="hero-name">LiveBuild<\/h1>/);
+  // README は前の名前を 1 度だけ書く
+  assert.equal((await read('README.md')).split('前の名前は Prototype Studio').length - 1, 1);
 });

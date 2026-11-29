@@ -1,6 +1,6 @@
-# site: Prototype Studio の LP
+# site: LiveBuild の LP
 
-Prototype Studio の LP(1 ページ)です。今は公開しません。手元で `npm run site` で開きます。
+LiveBuild(仮の名前。前の名前は Prototype Studio)の LP(1 ページ)です。今は公開しません。手元で `npm run site` で開きます。
 
 ```sh
 npm run site    # http://127.0.0.1:4319/ が既定のブラウザで開く。止めるときは Ctrl+C

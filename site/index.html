@@ -6,8 +6,8 @@
 <!-- 外から読み込むものはない。GitHub Pages でも効くように、守りは meta で書く -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Prototype Studio: 思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。</title>
-<meta name="description" content="思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。">
+<title>LiveBuild: お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。</title>
+<meta name="description" content="お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/brand/tokens.css">
 <link rel="stylesheet" href="site.css">
@@ -17,7 +17,7 @@
 <a class="skip" href="#main"><span data-lang="ja">本文へ</span><span data-lang="en">Skip to content</span></a>
 
 <header class="bar">
-  <a class="bar-name" href="#top">Prototype Studio</a>
+  <a class="bar-name" href="#top">LiveBuild</a>
   <nav class="bar-nav" aria-label="ページの中" data-en-aria-label="On this page">
     <a href="#layers"><span data-lang="ja">AI の作り</span><span data-lang="en">Architecture</span></a>
     <a href="#features"><span data-lang="ja">今できること</span><span data-lang="en">Today</span></a>
@@ -36,11 +36,12 @@
 <!-- 1. 見出し -->
 <section class="hero" id="top">
   <p class="hero-repo">agent-prototype-studio</p>
-  <h1 class="hero-name">Prototype Studio</h1>
-  <p class="hero-line" id="sentence"><span data-lang="ja">思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。</span><span data-lang="en">See how your idea works as an AI product, test it, and approve the architecture before you build.</span></p>
+  <h1 class="hero-name">LiveBuild</h1>
+  <p class="hero-line" id="sentence"><span data-lang="ja">お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。</span><span data-lang="en">Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.</span></p>
   <div class="hero-text">
+    <p><span data-lang="ja">LiveBuild(仮の名前)は、お客さんとの会で、お客さんの問題を解く AI のワークフローを作って見せ、承認をもらうための道具です。特定の業種に寄せず、どの業務にも使います。</span><span data-lang="en">LiveBuild (a working name) is a tool for building an AI workflow that solves your client's problem during a session with them, showing it, and getting it approved. It is not tied to any one industry.</span></p>
     <p><span data-lang="ja">AI プロダクトの作りは、エージェントの構成、harness(AI の周りで決まりを守らせるコード)、データと RAG、技術の組で決まります。</span><span data-lang="en">An AI product's architecture comes down to four things: the agent setup, the harness (the code that keeps the AI within its rules), data and RAG, and the tech stack.</span></p>
-    <p><span data-lang="ja">今は、目的の聞き出しから、設計の案内、AI 構成の審査(人が 4 つを承認する)、試して測る、人に見せる、引き継ぐまでが動きます。どれも、人の確かめ(初めての人や現場の会で使えるか)はまだです。まだできないことは<a href="#building">作っているもの</a>に分けて書きました。</span><span data-lang="en">Today it runs from the purpose interview through the design guide, the AI architecture review (a person approves four parts), trying and measuring, showing people, and handoff. None of it has been checked with people yet (whether first-time users or a live session can use it). What does not work yet is listed under <a href="#building">In progress</a>.</span></p>
+    <p><span data-lang="ja">今は、目的の聞き出しから、設計の案内、AI 構成の審査(人が 4 つを承認する)、試して測る、人に見せる、引き継ぐまでが動きます。会の後もワークフローを動かし続ける所は、まだ作っていません。どれも、人の確かめ(初めての人や現場の会で使えるか)はまだです。まだできないことは<a href="#building">作っているもの</a>に分けて書きました。</span><span data-lang="en">Today it runs from the purpose interview through the design guide, the AI architecture review (a person approves four parts), trying and measuring, showing people, and handoff. Keeping the workflow running after the session is not built yet. None of it has been checked with people yet (whether first-time users or a live session can use it). What does not work yet is listed under <a href="#building">In progress</a>.</span></p>
     <p><span data-lang="ja">Studio が出すのは、日付と根拠のある、今日の一番良い推測です。本番の品質は約束しません。</span><span data-lang="en">What Studio gives you is today's best guess, with a date and evidence. It does not promise production quality.</span></p>
     <p><span data-lang="ja">試すのはモックで、料金はかかりません。本物の AI は、画面で同意したときと、<code>--real</code> で場面を回すときだけ使います。</span><span data-lang="en">Trying runs on a mock and costs nothing. The real model runs only when you consent on screen, or when you run evals with <code>--real</code>.</span></p>
   </div>
@@ -337,6 +338,11 @@
       <h3><span data-lang="ja">何台もの PC で同時に作る</span><span data-lang="en">Building together on several devices</span></h3>
       <p><span data-lang="ja">何人もが自分の PC から同じ試作品にコメントし、同時に直す。整理の板の同時編集とコメントの承認は、手元の中継のサーバーで試せる形まで作った。人の確かめと、参加者の画面の試作品はまだ。</span><span data-lang="en">Several people comment on and edit the same prototype from their own devices at the same time. Shared board editing and comment approval work with a local relay server. Checks with people and the prototype on participants’ screens are not done yet.</span></p>
     </li>
+    <li class="building-item">
+      <span class="building-tag"><span data-lang="ja">作っている</span><span data-lang="en">In progress</span></span>
+      <h3><span data-lang="ja">動き続けるワークフロー</span><span data-lang="en">Workflows that keep running</span></h3>
+      <p><span data-lang="ja">会の後も、承認したワークフローを動かし続ける土台。お客さんの道具とのつなぎ、お客さんごとに分けて動かす作り、お客さんの人が読める見張りと知らせ。今できるのは、作って、見せて、承認するまで。</span><span data-lang="en">A platform that keeps an approved workflow running after the session, with links to the client's tools, separate running for each client, and monitoring and alerts the client's people can read. Today it stops at building, showing, and approval.</span></p>
+    </li>
   </ul>
 </section>
 
@@ -395,7 +401,7 @@
       <thead>
         <tr>
           <th scope="col"><span data-lang="ja">問い</span><span data-lang="en">Question</span></th>
-          <th scope="col">Prototype Studio</th>
+          <th scope="col">LiveBuild</th>
         </tr>
       </thead>
       <tbody>
@@ -420,7 +426,7 @@
 
 <!-- 6. フッター -->
 <footer class="foot">
-  <p class="foot-line"><span data-lang="ja">思いつきを AI プロダクトにすると、どんな作りになるか。動かして測り、人が承認してから作る。</span><span data-lang="en">See how your idea works as an AI product, test it, and approve the architecture before you build.</span></p>
+  <p class="foot-line"><span data-lang="ja">お客さんの問題を解く AI のワークフローを、その場で作り、動かして見せ、承認してから動かし続ける。</span><span data-lang="en">Build an AI workflow that solves your client's problem, live. Show it running, get it approved, and keep it running.</span></p>
   <nav class="foot-links" aria-label="docs">
     <a href="https://github.com/jyoka/agent-prototype-studio#readme">README</a>
     <a href="https://github.com/jyoka/agent-prototype-studio/blob/main/docs/usage.md"><span data-lang="ja">使い方</span><span data-lang="en">Usage</span></a>
@@ -430,7 +436,7 @@
     <a href="https://github.com/jyoka/agent-prototype-studio/blob/main/docs/architecture/hld.md"><span data-lang="ja">しくみ</span><span data-lang="en">Architecture</span></a>
     <a href="llms.txt">llms.txt</a>
   </nav>
-  <p class="foot-meta"><span data-lang="ja">更新 2026-11-11 · 版 0.1.0(公開前) · 例のデータは、どれも架空です。</span><span data-lang="en">Updated 2026-11-11 · version 0.1.0 (not yet released) · All example data is fictional.</span></p>
+  <p class="foot-meta"><span data-lang="ja">更新 2026-11-29 · 版 0.1.0(公開前) · 例のデータは、どれも架空です。</span><span data-lang="en">Updated 2026-11-29 · version 0.1.0 (not yet released) · All example data is fictional.</span></p>
 </footer>
 </body>
 </html>
