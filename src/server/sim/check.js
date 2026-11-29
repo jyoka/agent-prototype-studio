@@ -25,6 +25,8 @@ export const SIM_LIMITS = {
   maxPromptChars: 8000,
   maxShortText: 100,
   maxText: 1000,
+  // JSON の値の入れ子の深さ。JSON.stringify が投げるかは Node の版で違う(22 は投げ、26 は投げない)ので、自分で数える
+  maxDepth: 1000,
 };
 
 export class Problems {
@@ -38,8 +40,21 @@ export class Problems {
   }
 }
 
+// 入れ子が limit 段より深いか。再帰しないで数えるので、深い値でもスタックがあふれない
+export function tooDeep(value, limit = SIM_LIMITS.maxDepth) {
+  const stack = [[value, 0]];
+  while (stack.length > 0) {
+    const [current, depth] = stack.pop();
+    if (current === null || typeof current !== 'object') continue;
+    if (depth + 1 > limit) return true;
+    for (const child of Object.values(current)) stack.push([child, depth + 1]);
+  }
+  return false;
+}
+
 // 誤りの文に入れる値。長いもの、文字列にできないもの(入れ子が深すぎるなど)も、短い文にする
 export function show(value) {
+  if (tooDeep(value)) return '(読めない値)';
   let shown;
   try {
     shown = JSON.stringify(value);
@@ -143,6 +158,10 @@ export function unique(problems, where, values, label) {
 
 // JSON の値の大きさ(文字数)の上限
 export function jsonValue(problems, where, value, { max = SIM_LIMITS.maxText } = {}) {
+  if (tooDeep(value)) {
+    problems.add(where, `入れ子が深すぎます(上限 ${SIM_LIMITS.maxDepth} 段)`);
+    return undefined;
+  }
   let serialized;
   try {
     serialized = JSON.stringify(value);
