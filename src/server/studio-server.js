@@ -35,13 +35,10 @@ const UI_BUNDLE = Symbol('studio.bundle.js');
 const XYFLOW_CSS = bundledModuleDirs().map((dir) => path.join(dir, '@xyflow', 'react', 'dist', 'base.css')).find((file) => existsSync(file)) ?? null;
 const UI_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
-  // 画面の枠(React。src/ui/app/ を esbuild で束ねたもの。ui-bundle.js)。index.html が読み、次に studio.js を読む
+  // 画面のコード(React の枠と、前からの画面の studio.js と guide.js を esbuild で 1 つに束ねたもの。ui-bundle.js)。index.html が読む
   '/studio.bundle.js': [UI_BUNDLE, 'text/javascript; charset=utf-8'],
-  '/studio.js': ['studio.js', 'text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css', 'text/css; charset=utf-8'],
   '/xyflow.css': [XYFLOW_CSS, 'text/css; charset=utf-8'],
-  // 案内の部品(12 の状態と「これは何?」の言葉)。studio.js が読む
-  '/guide.js': ['guide.js', 'text/javascript; charset=utf-8'],
   // 観察用の親ページ(src/observer/ が開く)
   '/observe.html': ['observe.html', 'text/html; charset=utf-8', 'observe'],
   '/observe.js': ['observe.js', 'text/javascript; charset=utf-8', 'observe'],

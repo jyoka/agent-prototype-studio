@@ -1,5 +1,5 @@
 // 案内の部品(docs/design/ui-ux-v2.md の 5 節)。12 の状態の印と言葉(5.4)と、「これは何?」の 3 つの問い(5.2)。
-// 画面(studio.js)が使う。言葉はここにまとめ、ui-ux-v2.md の 5.4 の表と同じにする。
+// 画面(studio.js と React の部品。どちらも /studio.bundle.js に束ねる)が使う。言葉はここにまとめ、ui-ux-v2.md の 5.4 の表と同じにする。
 // どの状態も「何が起きたか、今どうなっているか、次に何をするか」を、この順に 1 文ずつ出す。
 // 読み込んだだけでは画面に触らない(単体のテストが Node で読むため)。作る関数は呼んだときだけ document を使う
 
@@ -104,19 +104,24 @@ export const STATE_KINDS = ['first', 'working', 'gate-failed', 'guard-stopped', 
 
 const PARTS = ['happened', 'now', 'next'];
 
-// 要素を状態の 1 行にする。3 つの文は span で分け、data-part で何の文かを示す。印は data-mark(CSS が出す)
-export function fillState(node, kind, options = {}) {
+// 状態の 1 行の中身。印と、3 つの文({ part, text })。DOM を使わないので、React の部品(src/ui/app/parts/StateLine.jsx)も使う
+export function stateParts(kind, options = {}) {
   const state = STATES[kind];
   if (!state) throw new Error(`状態がありません: ${kind}`);
-  const words = state.words(options);
+  return { mark: options.mark ?? state.mark, parts: state.words(options).map((text, index) => ({ part: PARTS[index], text })) };
+}
+
+// 要素を状態の 1 行にする。3 つの文は span で分け、data-part で何の文かを示す。印は data-mark(CSS が出す)
+export function fillState(node, kind, options = {}) {
+  const { mark, parts } = stateParts(kind, options);
   node.classList.add('state-line', ...(options.className ? options.className.split(' ') : []));
   node.dataset.state = kind;
-  node.dataset.mark = options.mark ?? state.mark;
+  node.dataset.mark = mark;
   node.replaceChildren(
-    ...words.map((text, index) => {
+    ...parts.map(({ part, text }) => {
       const span = document.createElement('span');
       span.className = 'state-part';
-      span.dataset.part = PARTS[index];
+      span.dataset.part = part;
       span.textContent = text;
       return span;
     }),

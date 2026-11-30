@@ -1,5 +1,5 @@
-// 業務の流れ図の API(src/server/workflow-map.js)。鍵は前からの画面(studio.js)が sessionStorage に置いたもの
-const TOKEN_KEY = 'prototype-studio-token';
+// 業務の流れ図の API(src/server/workflow-map.js)。鍵は、studio.js が起動のときに ../api.js の loadToken で sessionStorage に置いたもの
+import { TOKEN_KEY } from '../api.js';
 
 export class ApiError extends Error {
   constructor(status, code, message) {
