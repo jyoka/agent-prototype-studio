@@ -1,8 +1,10 @@
 // Studio 画面。トークンを持つ特権の画面なので、外から来た文字は必ず textContent で出す。
-import { clearState, explainBox, fillState, stateLine } from '/guide.js';
+// React の枠と同じ束(/studio.bundle.js)に入る。src/ui/app/main.jsx が、枠を描き終えてから読む(docs/design/react-migration.md の 2 節)。
+// 枠の状態(段の道筋、今の行、次の一手の帯、引き出しの開け閉め)は store に書き、React が描く。作業台の中身は、まだここが DOM に書く
+import { clearState, explainBox, fillState, stateLine } from './guide.js';
+import { ApiError, OFFLINE_MESSAGE, POLL_MS, api, loadToken, send, takeTokenFromHash } from './app/api.js';
+import { getFrame, setCompactOpen, setDrawer as setFrameDrawer, setNext, setNowLine, setProject, setRail } from './app/store.js';
 
-const TOKEN_KEY = 'prototype-studio-token';
-const POLL_MS = 3000;
 const MESSAGE_WINDOW_MS = 5000;
 const MAX_MESSAGES_PER_WINDOW = 20;
 const MAX_UNEXPECTED_LOADS = 3;
@@ -103,8 +105,7 @@ const MESSAGES = {
     'この画面を開くための鍵がありません。npm start を実行したターミナルに表示された URL(#token= を含むもの)を開いてください。',
   token: '鍵が合いません。Studio を起動し直したときは、ターミナルに表示された新しい URL を開いてください。',
   // つながらないときだけ出す(ux-redesign.md 4 節の「つながっています」の行)
-  offline:
-    'Studio が止まっています。直し方: npm start を実行したターミナルが開いたままか確かめてください。閉じていたら、もう一度 npm start を実行して、表示された URL を開いてください。',
+  offline: OFFLINE_MESSAGE,
 };
 const STOPPED = 'Studio が止まっています';
 
@@ -116,27 +117,20 @@ const els = {
   // 画面の枠(ui-ux-v2.md の 2.2)
   stageList: $('stage-list'),
   stageCompact: $('stage-compact'),
-  stageCount: $('stage-count'),
   meetingBand: $('meeting-band'),
   railToggle: $('rail-toggle'),
-  fictionMark: $('fiction-mark'),
   benchHeading: $('bench-heading'),
   stageNote: $('stage-note'),
   stageNoteText: $('stage-note-text'),
   stageShow: $('stage-show'),
   stageCheck: $('stage-check'),
   stageHandoff: $('stage-handoff'),
-  nowLine: $('now-line'),
-  actorOthers: $('actor-others'),
-  aiMode: $('ai-mode'),
-  aiModeInfo: $('ai-mode-info'),
   reverted: $('reverted'),
   revertedText: $('reverted-text'),
   revertedUndo: $('reverted-undo'),
   realAiNow: $('real-ai-now'),
   realAiNowInfo: $('real-ai-now-info'),
   nextBand: $('next-band'),
-  nextText: $('next-text'),
   nextSlot: $('next-slot'),
   mechanism: $('mechanism'),
   mechanismButton: $('mechanism-button'),
@@ -237,7 +231,6 @@ const els = {
   events: $('events'),
   eventsEmpty: $('events-empty'),
   agentStatus: $('agent-status'),
-  devAgentMark: $('dev-agent-mark'),
   makeTarget: $('make-target'),
   unavailable: $('agent-unavailable'),
   unavailableHeading: $('agent-unavailable-heading'),
@@ -311,18 +304,8 @@ const els = {
   handoffResult: $('handoff-result'),
 };
 
-class ApiError extends Error {
-  constructor(code, message, next = '', places = null) {
-    super(message);
-    this.code = code;
-    // サーバーが返す、次にすること
-    this.next = next;
-    // 秘密らしい文字列で渡すのを止めたときの場所({ file, line, kind })。値は入らない
-    this.places = places;
-  }
-}
-
-let token = readToken();
+// 鍵を URL か sessionStorage から読む(API を呼ぶ関数は src/ui/app/api.js)
+const token = loadToken();
 let projects = [];
 let lastSnapshot = '';
 let selectedId = null;
@@ -355,10 +338,10 @@ const retryOpen = new Set();
 // 「はじめの手順」の見た目はなくした(ui-ux-v2.md の 13 節)。進み方は、段 5、段 6 の次の一手の文に使う
 const firstSteps = { touching: false };
 // 画面の枠(ui-ux-v2.md の 2.2)。stage は、目的、設計、審査、会の画面を開いていないときの段。
-// drawer は開いている引き出し(mechanism か materials)。band は次の一手の帯に移したボタンと、その元の場所。
-// ready は、下の部品の状態がそろって、枠を描けるようになったか
-// trialInfo は今の行の「○ お試しの AI」の中身を開いているか。reverted は版を戻した後の 1 行(5.4 の「元に戻した」。次の操作で消える)
-const frame = { stage: 'build', side: 'stage', tab: 'turn', drawer: null, compactOpen: false, pending: false, ready: false, moved: null, home: null, prompts: { projectId: null, key: '', seq: 0, data: null }, trialInfo: false, reverted: null, listenTimer: null, nineStages: false, band: null, bandTimer: null, shown: new Set(), meetingRoom: null };
+// moved と home は、次の一手の帯に移した作業台のボタンと、その元の場所。band は会の帯の「直す」を開いているか。
+// ready は、下の部品の状態がそろって、枠を描けるようになったか。reverted は版を戻した後の 1 行(5.4 の「元に戻した」。次の操作で消える)。
+// 枠に描く状態(開いている引き出し、まとめた段の道筋を開いているか、お試しの中身を開いているか)は store(src/ui/app/store.js)が持つ
+const frame = { stage: 'build', side: 'stage', tab: 'turn', pending: false, ready: false, moved: null, home: null, prompts: { projectId: null, key: '', seq: 0, data: null }, reverted: null, listenTimer: null, nineStages: false, band: null, bandTimer: null, shown: new Set(), meetingRoom: null };
 // 「その場で」の 1 行(5.1)。counts は操作の種類ごとの回数、limit はこの回数で出さなくなる(hints.js)
 const hintState = { counts: {}, limit: 2, loaded: false };
 // はじめの画面、目的の聞き出し、目的の文書(user-journey.md の段 1、段 2、J1)。view は出している画面(start、talk、doc)で、null なら試作品の画面。
@@ -396,52 +379,6 @@ const guidesFlow = { step: 1, kind: null, files: null, check: null, busy: false,
 const handoff = { target: undefined, projectId: null, seq: 0, busy: false, result: null, message: null, last: null, stopped: null };
 // 段 9 の「渡すもの」(ui-ux-v2.md の 4.8)。会の終わりと同じ中身(/api/projects/:id/closing)
 const handoffItems = { projectId: null, data: null, seq: 0, busy: false, error: null };
-
-// URL のフラグメントから鍵を読み、履歴に残さないよう消す(ADR-0001 の層 3)。
-function takeTokenFromHash() {
-  const match = /^#token=([a-f0-9]{64})$/.exec(location.hash);
-  if (!match) return null;
-  sessionStorage.setItem(TOKEN_KEY, match[1]);
-  history.replaceState(null, '', location.pathname);
-  return match[1];
-}
-
-function readToken() {
-  return takeTokenFromHash() ?? sessionStorage.getItem(TOKEN_KEY);
-}
-
-async function send(path, options = {}) {
-  try {
-    const { json, ...rest } = options;
-    const headers = { ...rest.headers, 'X-Studio-Token': token ?? '' };
-    if (json !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      rest.body = JSON.stringify(json);
-    }
-    return await fetch(path, { ...rest, headers });
-  } catch {
-    throw new ApiError('offline', MESSAGES.offline);
-  }
-}
-
-async function api(path, options = {}) {
-  const response = await send(path, options);
-  let body = null;
-  try {
-    body = await response.json();
-  } catch {
-    // JSON でない応答は下で扱う
-  }
-  if (!response.ok) {
-    throw new ApiError(
-      body?.error?.code ?? 'http',
-      body?.error?.message ?? `サーバーが ${response.status} を返しました`,
-      typeof body?.error?.next === 'string' ? body.error.next : '',
-      Array.isArray(body?.error?.places) ? body.error.places : null,
-    );
-  }
-  return body;
-}
 
 // 接続の印は、問題があるときだけ出す(ux-redesign.md 3 節)
 function setConnection(state, text) {
@@ -525,7 +462,7 @@ function render() {
     selectedId = latest?.id ?? projects.find((p) => p.id === 'sample-job-consult')?.id ?? projects[0]?.id ?? null;
   }
   // 選んでいる試作品を、React の画面(業務の流れ図。src/ui/app/workflow/)に知らせる
-  document.body.dataset.workflowProject = selectedId ?? '';
+  setProject(selectedId);
   renderList();
   const project = selectedProject();
   renderIntentMark(project);
@@ -699,8 +636,8 @@ els.previewBrokenFix.addEventListener('click', () => {
 // 開発者向けの詳細の「作る AIの接続」。接続の種類、版、認証の見込み、実行ファイル、使えない理由を出す
 function renderAgentStatus() {
   const nodes = [];
-  // 会の試作品の間は出さない(お客さんの前の決まり。5.4)
-  els.devAgentMark.hidden = agent?.kind !== 'fake' || isMeeting(selectedProject());
+  // 今の行の「開発用: 偽の作る AI」の印は、枠を描き直して出し分ける(会の試作品の間は出さない。5.4)
+  scheduleFrame();
   if (!agent) {
     els.agentStatus.replaceChildren();
     return;
@@ -2003,13 +1940,17 @@ function renderRealAiMarks() {
   renderRealAiMark(els.realAiMake, els.realAiMakeInfo, makeReal, 'make');
 }
 
+// 開いているかを返す。今の行の印(button を渡さない)は、出すかと開くかを store に書き、React の枠が描く。中身はここが書く
 function renderRealAiMark(button, host, shown, place) {
   if (!shown && consent.info?.place === place) consent.info = null;
   const open = shown && consent.info?.place === place;
-  button.hidden = !shown;
-  button.setAttribute('aria-expanded', String(open));
-  host.hidden = !open;
+  if (button) {
+    button.hidden = !shown;
+    button.setAttribute('aria-expanded', String(open));
+    host.hidden = !open;
+  }
   host.replaceChildren(...(open ? [consentCard(consent.info.view, { place })] : []));
+  return open;
 }
 
 async function toggleRealAiInfo(place) {
@@ -5248,11 +5189,11 @@ document.addEventListener('keydown', (event) => {
   } else if (!els.aiMenu.hidden) {
     setAiMenu(false);
     els.aiSwitch.focus();
-  } else if (frame.compactOpen) {
+  } else if (getFrame().compactOpen) {
     setCompact(false);
     els.stageCompact.focus();
-  } else if (frame.drawer) {
-    const button = frame.drawer === 'mechanism' ? els.mechanismButton : els.materialsButton;
+  } else if (getFrame().drawer) {
+    const button = getFrame().drawer === 'mechanism' ? els.mechanismButton : els.materialsButton;
     setDrawer(null);
     button.focus();
   }
@@ -9142,23 +9083,6 @@ function stageState(key, project) {
   }
 }
 
-function stageButtonContent(button, stage, state) {
-  const parts = [element('span', String(stage.num), 'stage-num')];
-  if (stage.human) {
-    const mark = element('span', '●', 'stage-human');
-    mark.setAttribute('aria-hidden', 'true');
-    parts.push(mark, element('span', '(人が決める段)', 'visually-hidden'));
-  }
-  parts.push(element('span', stage.name, 'stage-name'));
-  if (STAGE_STATE_MARKS[state]) {
-    const mark = element('span', STAGE_STATE_MARKS[state], 'stage-state');
-    mark.setAttribute('aria-hidden', 'true');
-    parts.push(mark, element('span', `(${STAGE_STATE_WORDS[state]})`, 'visually-hidden'));
-  }
-  if (state === 'no-review') parts.push(element('span', '審査なし', 'stage-flag'));
-  button.replaceChildren(...parts);
-}
-
 // 人に見せたか(段 8 の済み)。このタブで見せ終わったか、「人に見せた状態」の版があるか(show.js が見せるときに保存する)
 function shownBefore(project) {
   if (!project) return false;
@@ -9253,16 +9177,14 @@ function placeMarks(inBand) {
   if (!inBand) for (const id of ['meeting-mark', 'intent-mark', 'organize-mark']) markHomes.get(id).append($(id));
 }
 
+// 会の帯の中身(帯のボタンと、移した段の印)は、まだここが DOM に書く。帯か 9 段か、切り替えのボタン、
+// 帯のときの数とまとめたボタンの文は、段の道筋の状態(store の rail)にして返す
 function renderMeetingBand(project, stage) {
   const shown = bandShown(project);
-  els.meetingBand.hidden = !shown;
-  document.body.dataset.rail = shown ? 'meeting' : 'stages';
-  els.railToggle.hidden = !isMeeting(project) || showUi.open;
-  els.railToggle.textContent = frame.nineStages ? '会の帯で見る' : '9 段で見る';
-  els.railToggle.setAttribute('aria-pressed', String(frame.nineStages));
+  const rail = { mode: shown ? 'meeting' : 'stages', toggle: { shown: isMeeting(project) && !showUi.open, nineStages: frame.nineStages } };
   placeMarks(shown);
   clearTimeout(frame.bandTimer);
-  if (!shown) return false;
+  if (!shown) return rail;
   const now = Date.now();
   const times = meetingBandTimes(project, now);
   const current = viewedBand(stage);
@@ -9286,16 +9208,18 @@ function renderMeetingBand(project, stage) {
   }
   const started = Date.parse(project.meeting.createdAt ?? project.meeting.startedAt ?? '');
   const elapsed = Number.isNaN(started) ? null : Math.max(0, Math.floor((now - started) / 60_000));
-  els.stageCount.textContent = elapsed === null ? `会 ${MEETING_PLAN_MINUTES} 分` : `会 ${elapsed} / ${MEETING_PLAN_MINUTES} 分`;
+  rail.count = elapsed === null ? `会 ${MEETING_PLAN_MINUTES} 分` : `会 ${elapsed} / ${MEETING_PLAN_MINUTES} 分`;
   // 1024px より狭いときは、作業台に出している帯を 1 つのボタンにまとめる(2.8)。予定を過ぎたら、ボタンの文でも言う
   const viewed = times.find((band) => band.key === current);
   const over = viewed.over > 0 ? `、予定を ${viewed.over} 分${viewed.state === 'now' ? '過ぎています' : '過ぎました'}` : '';
-  els.stageCompact.textContent = `${viewed.name} ${viewed.used ?? '─'} / ${viewed.plan} 分${over} ▾`;
-  els.stageCompact.setAttribute('aria-label', `会の帯: ${MEETING_BANDS.length} つのうち ${viewed.name}、${viewed.used ?? 'まだ'} / ${viewed.plan} 分${over}。押すと ${MEETING_BANDS.length} つの帯の一覧を開きます`);
-  els.stageCompact.setAttribute('aria-controls', 'meeting-band');
+  rail.compact = {
+    text: `${viewed.name} ${viewed.used ?? '─'} / ${viewed.plan} 分${over} ▾`,
+    label: `会の帯: ${MEETING_BANDS.length} つのうち ${viewed.name}、${viewed.used ?? 'まだ'} / ${viewed.plan} 分${over}。押すと ${MEETING_BANDS.length} つの帯の一覧を開きます`,
+    controls: 'meeting-band',
+  };
   // 分は押さなくても進む。30 秒ごとに描き直す
   frame.bandTimer = setTimeout(scheduleFrame, 30_000);
-  return true;
+  return rail;
 }
 
 // 会の帯を押したとき。2.7 の表の作業台を開く
@@ -9322,23 +9246,25 @@ els.railToggle.addEventListener('click', () => {
   renderFrame();
 });
 
+// 段の道筋(2.3)を store に書く。React の枠(src/ui/app/frame/StageRail.jsx)が描く。
+// 見せている間(4.6)は、段の移動を止める(locked)
 function renderRail(project, current) {
   const stage = stageOf(current);
-  for (const button of els.stageList.querySelectorAll('button.stage')) {
-    const key = button.dataset.stage;
+  const stages = {};
+  for (const { key, num, name, human } of STAGES) {
     const state = stageState(key, project);
-    button.dataset.state = state;
-    stageButtonContent(button, stageOf(key), state);
-    if (key === current) button.setAttribute('aria-current', 'step');
-    else button.removeAttribute('aria-current');
-    button.disabled = !project && key !== 'talk';
+    stages[key] = { num, name, human: Boolean(human), state, mark: STAGE_STATE_MARKS[state] ?? null, word: STAGE_STATE_WORDS[state] ?? null, disabled: showUi.open || (!project && key !== 'talk') };
   }
-  if (!renderMeetingBand(project, current)) {
-    els.stageCount.textContent = `${stage.num} / ${STAGES.length} 段`;
-    els.stageCompact.textContent = `${stage.num} / ${STAGES.length} ${stage.name} ▾`;
-    els.stageCompact.setAttribute('aria-label', `段の道筋: ${STAGES.length} 段のうち ${stage.num} 段目、${stage.name}。押すと 9 段の一覧を開きます`);
-    els.stageCompact.setAttribute('aria-controls', 'stage-list');
+  const rail = renderMeetingBand(project, current);
+  if (rail.mode !== 'meeting') {
+    rail.count = `${stage.num} / ${STAGES.length} 段`;
+    rail.compact = {
+      text: `${stage.num} / ${STAGES.length} ${stage.name} ▾`,
+      label: `段の道筋: ${STAGES.length} 段のうち ${stage.num} 段目、${stage.name}。押すと 9 段の一覧を開きます`,
+      controls: 'stage-list',
+    };
   }
+  setRail({ ...rail, stages, current, locked: showUi.open });
   const heading = [element('span', String(stage.num), 'bench-num'), element('span', stage.name, 'bench-name')];
   if (stage.human) {
     const mark = element('span', '●', 'stage-human');
@@ -9350,9 +9276,7 @@ function renderRail(project, current) {
 }
 
 function setCompact(open) {
-  frame.compactOpen = open;
-  els.stageCompact.setAttribute('aria-expanded', String(open));
-  document.body.dataset.compactOpen = String(open);
+  setCompactOpen(open);
 }
 
 // ---- 今の行(2.5、2.6) ----
@@ -9403,47 +9327,17 @@ function actorStates(project, stage) {
   return states;
 }
 
+// 今の行を store に書く。React の枠(src/ui/app/frame/NowLine.jsx)が描く。
+// 「○ お試しの AI」の中身(5.4 の「お試しか本物か」)の開け閉めは、React の枠が store に書く
 function renderNowLine(project, stage) {
-  const states = actorStates(project, stage);
-  let others = 0;
-  for (const li of els.nowLine.querySelectorAll('.actor')) {
-    const state = states[li.dataset.actor];
-    li.querySelector('.actor-text').textContent = state.text;
-    if (state.active) li.dataset.active = 'true';
-    else {
-      delete li.dataset.active;
-      others += 1;
-    }
-  }
-  els.actorOthers.textContent = `ほか ${others} 者`;
+  const actors = actorStates(project, stage);
+  const others = ACTOR_KEYS.filter((key) => !actors[key].active).length;
   // お客さんの前(5.4)。会の試作品の間、「データは架空です」を出し続け、開発用の印を出さない
   const meeting = isMeeting(project);
-  els.fictionMark.hidden = !meeting;
-  els.devAgentMark.hidden = agent?.kind !== 'fake' || meeting;
   // お試しか本物か(2.6)。作る AI か試作品の中の AI のどちらかが本物なら、本物の印にする
   const real = tryRealAi() || Boolean(consent.agreed && agent?.kind === 'claude' && agent.ready);
-  els.aiMode.hidden = real;
-  renderTrialInfo(!real && frame.trialInfo);
-  renderRealAiMark(els.realAiNow, els.realAiNowInfo, real, 'now');
-}
-
-// お試しのときの中身(5.4 の「お試しか本物か」)。○ の印と 3 つの文。閉じるボタン
-function renderTrialInfo(open) {
-  els.aiMode.setAttribute('aria-expanded', String(open));
-  els.aiModeInfo.hidden = !open;
-  if (!open) {
-    els.aiModeInfo.replaceChildren();
-    return;
-  }
-  if (els.aiModeInfo.childElementCount > 0) return;
-  const close = element('button', '閉じる');
-  close.type = 'button';
-  close.addEventListener('click', () => {
-    frame.trialInfo = false;
-    renderFrame();
-    els.aiMode.focus();
-  });
-  els.aiModeInfo.append(stateLine('mode-trial'), close);
+  const realOpen = renderRealAiMark(null, els.realAiNowInfo, real, 'now');
+  setNowLine({ actors, others, fiction: meeting, devAgent: agent?.kind === 'fake' && !meeting, real, realOpen });
 }
 
 // ---- 次の一手の帯(2.2、10.4) ----
@@ -9468,17 +9362,8 @@ function moveToBand(button) {
   if (focused) button.focus();
 }
 
-// 帯の自前のボタン。段を移るだけの操作に使う(作業台のボタンと名前が重ならないようにする)
-const nextGo = element('button', '', 'primary');
-nextGo.type = 'button';
-nextGo.id = 'next-go';
-let nextGoAction = null;
-nextGo.addEventListener('click', () => nextGoAction?.());
-// 帯の弱いボタン「止める」(作っている間だけ。4.3)
-const nextStop = element('button', '止める', 'quiet');
-nextStop.type = 'button';
-nextStop.id = 'next-stop';
-nextStop.addEventListener('click', () => els.cancel.click());
+// 帯の弱いボタン「止める」(作っている間だけ。4.3)。作る AI の欄の「止める」と同じ操作
+const stopMaking = () => els.cancel.click();
 
 // 帯にあるボタンは、元の場所で見えるかで決める(帯の中では、元の親の hidden が効かないため)
 function shownAtHome(button) {
@@ -9721,28 +9606,23 @@ function noteStep(project, stage) {
   };
 }
 
+// 次の一手の帯を store に書く。React の枠(src/ui/app/frame/NextBand.jsx)が、1 文と帯の自前のボタンを描く。
+// 作業台のボタンを出すときは、その要素を帯に移す(moveToBand)。そのときは帯の自前のボタンを出さない
 function renderBand(project, stage) {
   const step = nextStep(project, stage);
-  // 12 の状態(5.4)は、何が起きたか、今どうなっているか、次に何をするかの 3 つの文と印で出す
-  if (step.state) fillState(els.nextText, step.state, step.words ?? {});
-  else clearState(els.nextText, step.text);
-  els.nextText.dataset.tone = step.tone ?? '';
   // 押している最中(keep)は、押せなくなっても帯に残す(押した場所が消えないように)
   const button = step.button && (step.keep || shownAtHome(step.button)) ? step.button : null;
   moveToBand(button);
-  if (step.go && !button) {
-    nextGo.textContent = step.go.label;
-    nextGoAction = step.go.run;
-    if (!nextGo.isConnected) els.nextSlot.append(nextGo);
-  } else {
-    nextGoAction = null;
-    nextGo.remove();
-  }
-  // 作っている間の弱いボタン「止める」。作る AI の欄の「止める」と同じ操作
-  if (step.stop) {
-    if (!nextStop.isConnected) els.nextSlot.append(nextStop);
-  } else nextStop.remove();
-  els.nextBand.dataset.outcome = step.outcome ?? '';
+  // 12 の状態(5.4)は、何が起きたか、今どうなっているか、次に何をするかの 3 つの文と印で出す
+  setNext({
+    text: step.text ?? '',
+    state: step.state ?? null,
+    words: step.words ?? {},
+    tone: step.tone ?? '',
+    outcome: step.outcome ?? '',
+    go: step.go && !button ? step.go : null,
+    stop: step.stop ? stopMaking : null,
+  });
   // 作業台の注記(まだの段)
   const note = !screenOpen() && !showUi.open && ['talk', 'goal', 'design', 'review'].includes(stage) && project ? step.note ?? '' : '';
   els.stageNote.hidden = !note;
@@ -9811,7 +9691,8 @@ els.revertedUndo.addEventListener('click', () => {
 
 // 見せている間(操作役の画面でも)は、試作品の切り替え、段の移動、目的や整理などの画面を開く操作を止める。
 // 見せている試作品と答えを残す先がずれないように(4.6)。見せるのを終えると戻る
-const SHOW_LOCKED = ['project-menu-button', 'stage-compact', 'meeting-mark', 'intent-mark', 'organize-mark', 'design-mark', 'review-mark'];
+// 段の道筋の段とまとめたボタンは、store の rail.locked で React の枠が止める(renderRail)
+const SHOW_LOCKED = ['project-menu-button', 'meeting-mark', 'intent-mark', 'organize-mark', 'design-mark', 'review-mark'];
 function lockDuringShow() {
   for (const id of SHOW_LOCKED) {
     const button = $(id);
@@ -9825,7 +9706,6 @@ function lockDuringShow() {
       delete button.dataset.showLocked;
     }
   }
-  if (showUi.open) for (const button of els.stageList.querySelectorAll('button.stage')) button.disabled = true;
 }
 
 function renderFrame() {
@@ -9845,7 +9725,7 @@ function renderFrame() {
   renderNowLine(project, stage);
   renderBand(project, stage);
   renderHints();
-  if (frame.drawer === 'mechanism') loadPrompts();
+  if (getFrame().drawer === 'mechanism') loadPrompts();
 }
 
 // 描き直しを 1 回にまとめる。各画面の描き直しの後に呼ぶ
@@ -9919,7 +9799,7 @@ els.stageList.addEventListener('click', (event) => {
   const button = event.target.closest('button.stage');
   if (button) goStage(button.dataset.stage);
 });
-els.stageCompact.addEventListener('click', () => setCompact(!frame.compactOpen));
+// まとめた段の道筋のボタンは、React の枠が開け閉めする(StageRail.jsx)
 // 段 6〜8 の右上の「■ 作る AI に頼む」と「← (段)に戻る」
 els.sideMaker.addEventListener('click', () => {
   frame.side = 'maker';
@@ -9933,23 +9813,19 @@ els.sideBack.addEventListener('click', () => {
 });
 const stageRail = document.querySelector('.stage-rail');
 document.addEventListener('click', (event) => {
-  if (frame.compactOpen && !event.composedPath().includes(stageRail)) setCompact(false);
+  if (getFrame().compactOpen && !event.composedPath().includes(stageRail)) setCompact(false);
 });
 
 // ---- 仕組みの引き出しと素材(2.2) ----
+// 開け閉めは store に書き、React の枠が描く(引き出しの hidden、ボタンの aria-expanded、body の data-drawer)。
+// store はその場で描き終えるので、この後すぐ引き出しにフォーカスを移せる
 function setDrawer(name) {
-  frame.drawer = name;
-  els.mechanism.hidden = name !== 'mechanism';
-  els.materials.hidden = name !== 'materials';
-  els.mechanismButton.setAttribute('aria-expanded', String(name === 'mechanism'));
-  els.materialsButton.setAttribute('aria-expanded', String(name === 'materials'));
-  if (name) document.body.dataset.drawer = name;
-  else delete document.body.dataset.drawer;
+  setFrameDrawer(name);
   if (name === 'mechanism') loadPrompts();
 }
 
 function toggleDrawer(name) {
-  const opening = frame.drawer !== name;
+  const opening = getFrame().drawer !== name;
   setDrawer(opening ? name : null);
   if (opening) (name === 'mechanism' ? els.mechanism : els.materials).focus({ preventScroll: true });
 }
@@ -9965,10 +9841,7 @@ els.materialsClose.addEventListener('click', () => {
   els.materialsButton.focus();
 });
 els.realAiNow.addEventListener('click', () => toggleRealAiInfo('now'));
-els.aiMode.addEventListener('click', () => {
-  frame.trialInfo = !frame.trialInfo;
-  renderFrame();
-});
+// 今の行の「○ お試しの AI」は、React の枠が中身を開け閉めする(NowLine.jsx)
 
 // . のキーで仕組みの引き出しを開き、もう一度で閉じる。字を打っている所では効かせない。見せる画面では開かない
 document.addEventListener('keydown', (event) => {

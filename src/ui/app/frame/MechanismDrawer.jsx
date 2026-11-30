@@ -1,8 +1,12 @@
 // 仕組みの引き出し(ui-ux-v2.md の 2.2、10.4)。「仕組みを見る」か . のキーで開き、もう一度で閉じる。作業台を隠さず、横に並べる。
-// 開発者向けの詳細(接続、試験用の依頼、ビルド、プロダクト内 AI、構成と前提、実行の記録、試作品からの知らせ)を置く。中身は studio.js が書く
+// 開発者向けの詳細(接続、試験用の依頼、ビルド、プロダクト内 AI、構成と前提、実行の記録、試作品からの知らせ)を置く。
+// 開け閉めは store の drawer を描く(studio.js の setDrawer が書く)。中身は、まだ studio.js が書く
+import { useFrame } from '../store.js';
+
 export function MechanismDrawer() {
+  const open = useFrame((frame) => frame.drawer) === 'mechanism';
   return (
-    <aside id="mechanism" className="drawer mechanism" aria-labelledby="mechanism-heading" tabIndex={-1} hidden>
+    <aside id="mechanism" className="drawer mechanism" aria-labelledby="mechanism-heading" tabIndex={-1} hidden={!open}>
       <div className="drawer-head">
         <h2 id="mechanism-heading">仕組み</h2>
         <button type="button" id="mechanism-close" className="drawer-close" aria-label="仕組みを閉じる" title="閉じる(. か Esc)">×</button>

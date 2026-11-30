@@ -95,9 +95,11 @@ test('画面の枠(React)は、束ねた 1 つの script として、Studio の 
   assert.equal(bundle.headers['content-security-policy'], page.headers['content-security-policy']);
   assert.match(bundle.headers['content-security-policy'], /script-src 'self';/);
   assert.equal(bundle.headers['x-content-type-options'], 'nosniff');
-  // React の枠が入っている(前からの /studio.js は index.html の別の script が読む)
+  // React の枠と、前からの画面のコード(studio.js)が 1 つに入っている。/studio.js と /guide.js は、もう出さない
   assert.match(bundle.body, /studio-root/);
-  assert.match(page.body, /<script type="module" src="\/studio\.js"><\/script>/);
+  assert.match(bundle.body, /comment-layer/);
+  assert.doesNotMatch(page.body, /src="\/studio\.js"/);
+  for (const pathname of ['/studio.js', '/guide.js']) assert.equal((await request(sp, { pathname, headers: { host } })).status, 404, pathname);
   // 2 回目も同じもの
   assert.equal((await request(sp, { pathname: '/studio.bundle.js', headers: { host } })).body, bundle.body);
   assert.equal((await request(sp, { method: 'POST', pathname: '/studio.bundle.js', headers: { host } })).status, 404);

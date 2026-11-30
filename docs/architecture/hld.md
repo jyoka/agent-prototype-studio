@@ -53,7 +53,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph browser["ブラウザ"]
-        ui["Studio の画面<br/>src/ui/app/(React の枠と業務の流れ図)、src/ui/studio.js"]
+        ui["Studio の画面<br/>src/ui/app/(React の枠、store、業務の流れ図)と src/ui/studio.js を 1 つに束ねたもの"]
         frame["試作品の iframe(sandbox、CSP)<br/>ビルドした app/ と src/runtime/runtime.js<br/>(会話の枠 studio-talk も同じ束に入る)"]
     end
 
@@ -218,7 +218,7 @@ flowchart TB
 | 部品 | ファイル | すること |
 |---|---|---|
 | 起動 | `bin/studio.js`、`src/server/index.js`、`src/server/config.js` | 環境変数を読み、サンプルを写し、途中で止まった復元を戻し、2 つのサーバーを loopback で待ち受ける。起動ごとのトークンを作る |
-| Studio の API と画面 | `src/server/studio-server.js`、`src/server/security.js` | `/api/projects/...`、`/api/real-ai`、`/api/first-steps`、`/api/hints` の API と、`src/ui/` の画面を出す。Host、Origin、トークンを確かめる。画面は、どの段でも同じ枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し。[ui-ux-v2.md の 2.2](../design/ui-ux-v2.md#22-画面の枠))で、作業台だけが入れ替わる。枠の形は React が描く(`src/ui/app/frame/`。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` に束ね、`src/server/ui-bundle.js` がそれを `/studio.bundle.js` で出す。`npm pack` の `prepack` と E2E の前にも束ねる。ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、起動の後にメモリーで束ねる。束ねた枠を用意できなければ、`/` は空の枠を出さずに 500 を返す)。`index.html` は束ねた script の次に `/studio.js` を読み(module の script は書いた順に動く)、作業台の中身(`index.html` の `<template>`)は枠の `LegacyMount` が置く。枠の文と状態は `src/ui/studio.js` の `renderFrame` が書き、次の一手のボタンは作業台のボタンを帯に移して出す。React への移行の計画は [react-migration.md](../design/react-migration.md)。案内の言葉(12 の状態の印と 3 つの文、「これは何?」の 3 つの問い。[ui-ux-v2.md の 5 節](../design/ui-ux-v2.md#5-案内の設計))は `src/ui/guide.js` にまとめ、`studio.js` が読む |
+| Studio の API と画面 | `src/server/studio-server.js`、`src/server/security.js` | `/api/projects/...`、`/api/real-ai`、`/api/first-steps`、`/api/hints` の API と、`src/ui/` の画面を出す。Host、Origin、トークンを確かめる。画面は、どの段でも同じ枠(段の道筋、今の行、作業台、次の一手の帯、仕組みの引き出し。[ui-ux-v2.md の 2.2](../design/ui-ux-v2.md#22-画面の枠))で、作業台だけが入れ替わる。枠の形は React が描く(`src/ui/app/frame/`。`npm run build:ui` が esbuild で `dist/ui/studio.bundle.js` に束ね、`src/server/ui-bundle.js` がそれを `/studio.bundle.js` で出す。`npm pack` の `prepack` と E2E の前にも束ねる。ファイルがないときと `STUDIO_UI_DEV=1` のときだけ、起動の後にメモリーで束ねる。束ねた枠を用意できなければ、`/` は空の枠を出さずに 500 を返す)。束には、前からの画面のコード(`src/ui/studio.js`)と案内の言葉(`src/ui/guide.js`)も入る。入口の `main.jsx` が、枠を描き終えてから `studio.js` を読む。`index.html` の script は束の 1 つだけで、サーバーは `/studio.js` と `/guide.js` を出さない。作業台の中身(`index.html` の `<template>`)は枠の `LegacyMount` が置く。枠の状態(段の道筋、今の行、次の一手の帯、引き出しの開け閉め)は、`studio.js` の `renderFrame` が store(`src/ui/app/store.js`)に書き、React が描く。次の一手のボタンは、作業台のボタンを帯に移して出すこともある。API を呼ぶ関数(鍵を付ける、3 秒ごとに読む)は `src/ui/app/api.js`。React への移行の計画は [react-migration.md](../design/react-migration.md)。案内の言葉(12 の状態の印と 3 つの文、「これは何?」の 3 つの問い。[ui-ux-v2.md の 5 節](../design/ui-ux-v2.md#5-案内の設計))は `src/ui/guide.js` にまとめ、`studio.js` と React の部品が読む |
 | 最初の一歩の進み方 | `src/server/first-steps.js` | 3 つの手順(試す → 言葉で直す → 直った結果を試す)の進み方と、案内を閉じたことを、メモリーにだけ持つ(起動し直すと消える)。1 番と 3 番は `ai/messages` と `ai/retry` の成功(AI のない試作品は、画面が送る `POST /api/first-steps` の `touched`)で進む。2 番は、作る run の状態(`BuildRequests.statuses`)が `passed`、`fixed`、`unverified` のどれかなら済み。`/api/projects` の試作品ごとの `firstSteps` と、全体の `firstSteps.dismissed` で返す |
 | 「その場で」の 1 行を覚えた回数 | `src/server/hints.js` | 欄の中の案内の 1 行(`.hint`、ui-ux-v2.md の 5.1)を、操作の種類ごとに 2 回したら出さないための回数。Studio のデータの置き場の `hints.json` に置く(利用者ごと。試作品のフォルダーには入れない)。中身は種類と回数だけ。`GET /api/hints` で読み、`POST /api/hints` の `{ seen }` で 1 回足し、`{ reset: true }`(表示のメニューの「案内をもう一度出す」)で全部を戻す |
 | 業務の流れ図 | `src/server/workflow-map.js`、`src/server/workflow-map-ai.js`、`src/server/demo-hearings.js`、`src/ui/app/workflow/` | `/api/projects/<id>/workflow`(GET は図と数。`draft` は聞き取りから描く、`save` は人が直した図を置く、`future` はこれからの図を作る、`confirm` は「この流れで合っている」、`cancel` は描くのを止める)。上の帯の「業務の流れ図」で開く画面が使う。図の正はデータで、帯、段、つなぎ、穴を `.studio/workflow-map.json` に持つ。今の図とこれからの図は同じ形の 2 つの版。流れ図を描く AI(`workflow-map-ai.js`)は、整理する AI と同じ起動の形(`structured-ai.js`)の別の役。架空のヒアリング 3 つ(`demo-hearings.js`)は、画面が整理の板の要点として足す。画面は React だけで描き、図は React Flow(`@xyflow/react`)。見た目の CSS は `node_modules` の中のファイルを `/xyflow.css` でそのまま出す(CSP の `style-src 'self'` のまま)。下の「業務の流れ図」 |
@@ -301,7 +301,7 @@ sequenceDiagram
 
 ### 業務の流れ図(聞き取りから、今とこれからの流れへ)
 
-上の帯の「業務の流れ図」を押すと、React の画面(`src/ui/app/workflow/WorkflowView.jsx`)が開きます。どの試作品かは、前からの画面(`studio.js`)が `body` の `data-workflow-project` に書いたものを読みます。API はほかの画面と同じトークンで呼びます(`api.js`)。
+上の帯の「業務の流れ図」を押すと、React の画面(`src/ui/app/workflow/WorkflowView.jsx`)が開きます。どの試作品かは、開くときに枠の store(`src/ui/app/store.js` の `projectId`)を読みます。前からの画面(`studio.js`)が、試作品を選ぶたびに書きます。API はほかの画面と同じトークンで呼びます(`workflow/api.js`)。
 
 1. 「聞き取りから描く」で `draft` を呼びます。`ProjectWorkflows.draft` は、整理の板(`organize.js` のメモリーの板)の要点と項目を、流れ図を描く AI に渡します。本物の AI のときは同意(用途 `workflow`)を確かめ、会の試作品では同意の前は呼びません(`talkGate`、`thinkingAiMode`)
 2. `applyDrafted` が返事を図にします。形に合わないもの、帯のない段、ない段を指すつなぎと穴、記録らしいもの(`findRecords`)は捨てます。id は Studio が付け直します。「推測」の印は、元の要点を指さない段に Studio が付けます(`isGuess`)。AI の返事では消せず、人が確かめるか直すと外れます
