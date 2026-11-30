@@ -14,7 +14,7 @@
 | これからの技術の作り(動き続けるワークフロー、PC の app、同時編集、つなぎ) | [docs/adr/0006-tech-stack-for-running-workflows.md](docs/adr/0006-tech-stack-for-running-workflows.md)(前半の聞き取りから業務の流れ図、見せるまでは採用。後半の動かす土台は案。後半を採るまでは ADR 0001 と 0004 が今のまま効く) |
 | なぜこの作りなのか(隔離、作る AI の起動) | [docs/adr/0001-local-runtime-and-isolation.md](docs/adr/0001-local-runtime-and-isolation.md) |
 | これからの画面(UI/UX の作り直し) | [docs/design/ui-ux-v2.md](docs/design/ui-ux-v2.md)(設計の正)、[docs/design/inception-deck.md](docs/design/inception-deck.md)(運営者のデッキの写し)。前の設計 [ux-redesign.md](docs/design/ux-redesign.md) は置き換わった |
-| 画面を React に移す(束ね方、前の画面との同居、残りのカード) | [docs/design/react-migration.md](docs/design/react-migration.md)。`src/ui/app/` を変えたら `STUDIO_UI_DEV=1` で Studio を起動し直す(ふだんは `npm run build:ui` が束ねた `dist/ui/` を出す) |
+| 画面を React に移す(束ね方、前の画面との同居、残りのカード) | [docs/design/react-migration.md](docs/design/react-migration.md)。`src/ui/app/`、`src/ui/studio.js`、`src/ui/guide.js` を変えたら `STUDIO_UI_DEV=1` で Studio を起動し直す(ふだんは `npm run build:ui` が束ねた `dist/ui/` を出す) |
 | 利用者の流れと、これからのカード | [docs/design/user-journey.md](docs/design/user-journey.md)、[docs/design/design-materials.md](docs/design/design-materials.md)(案。決めたことは各文書の「決めたこと」) |
 | データ設計を DB の設計の土台にする(正の形、DDL、試作品の DB、既存のシステム) | [docs/design/data-platform.md](docs/design/data-platform.md)(案。9 節の「決めること」を運営者が決めるまで実装しない) |
 | ヒアリングの現場、同時に作ることとコメント | [docs/design/field-session.md](docs/design/field-session.md)、[docs/design/collaboration.md](docs/design/collaboration.md)、[ADR 0004](docs/adr/0004-shared-session-and-customer-data.md)(案。決めたことは各文書の「決めたこと」。ADR 0004 は段 1 を採用、段 2 は未決) |

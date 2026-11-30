@@ -63,25 +63,28 @@ test('studio.js が id で探す要素は、React の枠か、前からの画面
   assert.deepEqual(missing, [], `studio.js が探すのに、ない要素があります: ${missing.join(', ')}`);
 });
 
-test('index.html は枠の入れ物と前からの画面だけを持ち、script は外のファイルだけを読む', async () => {
+test('index.html は枠の入れ物と前からの画面だけを持ち、script は束ねた 1 つだけを読む', async () => {
   const index = await read('src/ui/index.html');
   assert.match(index, /<div id="studio-root"/);
   const scripts = [...index.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-  // 枠の束が先、前からの画面のコードが後。module の script は書いた順に動き、load の前に終わる
-  assert.deepEqual(scripts, ['<script type="module" src="/studio.bundle.js">', '<script type="module" src="/studio.js">']);
+  // 前からの画面のコード(studio.js)も束に入る。別の script では読まない
+  assert.deepEqual(scripts, ['<script type="module" src="/studio.bundle.js">']);
   assert.doesNotMatch(index, /<script>|\son[a-z]+="/, 'inline の script と on* の属性は CSP で止まる');
   for (const template of ['legacy-bench', 'legacy-materials', 'legacy-shot-dialog']) {
     assert.match(index, new RegExp(`<template id="${template}">`));
   }
 });
 
-test('束ねた枠は 1 つの ES module で、eval を使わず、studio.js を中に入れない', async () => {
+test('束ねた画面は 1 つの ES module で、eval を使わず、studio.js と guide.js を中に入れる', async () => {
   const bundle = (await buildUiBundle()).toString('utf8');
   assert.ok(bundle.length > 10_000);
   assert.doesNotMatch(bundle, /\beval\(|new Function\(/);
-  // 前からの画面のコードは index.html の別の script で読む。束には入れない。
-  // 目印は studio.js にだけある文(鍵の置き場の名前は、業務の流れ図の API も読むので目印にしない)
-  assert.doesNotMatch(bundle, /この画面を開くための鍵がありません/);
+  // 束ねたものは日本語を \uXXXX で書くので、目印は ASCII の文字列にする。studio.js にだけある class の名前。
+  // guide.js は、React の部品(parts/StateLine.jsx)も読むので、束に入る
+  assert.match(bundle, /comment-layer/);
+  // 束の中で、React が枠を描いてから studio.js が動く(studio.js は読み込んだときに id で要素を探す)
+  const render = bundle.indexOf('getElementById("studio-root")');
+  assert.ok(render > 0 && render < bundle.indexOf('comment-layer'), '枠を描くのが studio.js より先');
   // 開発用の React は入れない
   assert.doesNotMatch(bundle, /react\.development|react-dom\.development/);
 });
@@ -95,5 +98,9 @@ test('React の部品は、外から来た文字を HTML として入れない',
   for (const file of files) {
     const source = await fs.readFile(path.join(UI_APP_DIR, file), 'utf8');
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/, file);
+  }
+  // 同じ束に入る前からの画面のコードも、HTML の文字列を入れない(textContent で出す)
+  for (const file of ['src/ui/studio.js', 'src/ui/guide.js']) {
+    assert.doesNotMatch(await read(file), /innerHTML|outerHTML|insertAdjacentHTML/, file);
   }
 });

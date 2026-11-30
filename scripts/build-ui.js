@@ -1,4 +1,4 @@
-// 画面の React の部分(src/ui/app/)を束ね、dist/ui/studio.bundle.js に書く(docs/design/react-migration.md の 3 節)。
+// 画面のコード(src/ui/app/main.jsx から。React の枠と studio.js、guide.js)を束ね、dist/ui/studio.bundle.js に書く(docs/design/react-migration.md の 3 節)。
 // npm run build:ui で動かす。npm pack の prepack と、E2E の前(playwright.config.js の globalSetup)でも動く。
 // Studio はこのファイルがあればそのまま出し、なければ起動の後にメモリーで束ねる(src/server/ui-bundle.js)
 import fs from 'node:fs/promises';

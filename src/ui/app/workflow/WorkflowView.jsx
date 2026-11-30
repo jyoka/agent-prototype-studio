@@ -2,6 +2,7 @@
 // 今の流れ(聞き取りから描き、人が直す)→ 穴と埋め方 → これからの流れ → 並べて見る。
 // 直したら、すぐ画面に出し、順にサーバーへ置く(読んでいた版 rev で。ほかで変わっていたら読み直す)
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getFrame } from '../store.js';
 import { DEMO_HEARINGS } from '../../../server/demo-hearings.js';
 import { ApiError, workflowApi } from './api.js';
 import { MapCanvas } from './MapCanvas.jsx';
@@ -146,7 +147,7 @@ export function WorkflowView() {
 
   useEffect(() => {
     const onOpen = () => {
-      const id = document.body.dataset.workflowProject || null;
+      const id = getFrame().projectId;
       setProjectId(id);
       setOpen(true);
       setSelection(null);

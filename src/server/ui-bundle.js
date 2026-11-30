@@ -1,4 +1,4 @@
-// Studio の画面の React の部分(src/ui/app/)を、esbuild で 1 つの script に束ねる(docs/design/react-migration.md の 3 節)。
+// Studio の画面のコード(src/ui/app/main.jsx から。React の枠と、前からの画面の studio.js、guide.js)を、esbuild で 1 つの script に束ねる(docs/design/react-migration.md の 3 節)。
 // 出すのは、前もって束ねたファイル(dist/ui/studio.bundle.js。npm run build:ui が作り、npm pack の prepack でも作る)。
 // 利用者は、CI が確かめたのと同じファイルを動かす。ファイルがないとき(clone したばかり)と、
 // STUDIO_UI_DEV=1 のときだけ、起動の後にメモリーで束ねる。メモリーで束ねたものはファイルに書かない
@@ -8,6 +8,8 @@ import * as esbuild from 'esbuild';
 import { STUDIO_ROOT, bundledModuleDirs } from './config.js';
 
 export const UI_APP_DIR = path.join(STUDIO_ROOT, 'src', 'ui', 'app');
+// 束に入る、src/ui/app/ の外のファイル(前からの画面のコードと案内の言葉。main.jsx が読む)
+const UI_LEGACY_SOURCES = ['studio.js', 'guide.js'].map((file) => path.join(STUDIO_ROOT, 'src', 'ui', file));
 export const PREBUILT_UI_BUNDLE = path.join(STUDIO_ROOT, 'dist', 'ui', 'studio.bundle.js');
 const ENTRY = path.join(UI_APP_DIR, 'main.jsx');
 
@@ -35,14 +37,20 @@ export async function buildUiBundle() {
 }
 
 // src/ui/app/ の中で、いちばん新しいファイルの時刻
-async function newestSourceMtime(dir = UI_APP_DIR) {
+async function newestAppMtime(dir = UI_APP_DIR) {
   let newest = 0;
   for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) newest = Math.max(newest, await newestSourceMtime(full));
+    if (entry.isDirectory()) newest = Math.max(newest, await newestAppMtime(full));
     else newest = Math.max(newest, (await fs.stat(full)).mtimeMs);
   }
   return newest;
+}
+
+// 束に入るファイル(src/ui/app/ と、studio.js、guide.js)の中で、いちばん新しい時刻
+async function newestSourceMtime() {
+  const legacy = await Promise.all(UI_LEGACY_SOURCES.map((file) => fs.stat(file).then((stat) => stat.mtimeMs, () => 0)));
+  return Math.max(await newestAppMtime(), ...legacy);
 }
 
 // 束ねたものを 1 回だけ用意し、後は同じものを返す。失敗したら、次に頼まれたときにもう一度用意する。
@@ -103,7 +111,7 @@ export async function prepareUiBundle({ log = () => {}, logError = console.error
     const info = await shared.prepare();
     if (info.source === 'prebuilt') {
       log(`画面: 前もって束ねたファイルを使います(${relative})`);
-      if (info.stale) log(`画面: ${relative} が src/ui/app/ より古いです。npm run build:ui で束ね直すか、STUDIO_UI_DEV=1 で起動してください`);
+      if (info.stale) log(`画面: ${relative} が src/ui/app/(か studio.js、guide.js)より古いです。npm run build:ui で束ね直すか、STUDIO_UI_DEV=1 で起動してください`);
     } else {
       log(`画面: src/ui/app/ をメモリーで束ねました(開発用。${process.env.STUDIO_UI_DEV === '1' ? 'STUDIO_UI_DEV=1' : `${relative} がありません`})`);
     }
