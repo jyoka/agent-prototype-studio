@@ -2,12 +2,13 @@ import { exportType, isReservedName, toDataModel } from './data-design.js';
 
 // データ設計の書き出し(docs/design/data-platform.md の 2 節、カード D3)。形 2 から、表を作る文(DDL)と Mermaid の ER 図の文を作る。
 // 決まった手順だけで作り、AI は呼ばない。同じ形 2 からは、いつも同じ文になる。
-// - 既定の DDL は PostgreSQL。方言は DIALECTS に足す(DBML、SQLite は書き出せるものとして後で足す。MySQL、Prisma、Drizzle は頼まれてから)
+// - 既定の DDL は PostgreSQL。方言は DIALECTS に足す。SQLite はカード D4 で足した(data-check.js が node:sqlite のメモリの DB に流す)。
+//   DBML は書き出せるものとして後で足す。MySQL、Prisma、Drizzle は頼まれてから
 // - 外の表(owner: external)は DDL に出さない。外の表へのつながりは外部キーにせず、注で「外のシステムの表を指す」と書く(4.1)
 // - 最初の 1 本だけ。ALTER のマイグレーションは書かない(1 節「差分と版」)。表の並びが輪になるときだけ、外部キーを最後に足す
 // - 名前は英語の名前(physical)を使う。人の言葉(表と項目の名前、候補)は文字列か注に入れ、引用符を重ねて閉じさせない
 
-export const DDL_DIALECTS = ['postgresql'];
+export const DDL_DIALECTS = ['postgresql', 'sqlite'];
 export const DEFAULT_DIALECT = 'postgresql';
 
 // 1 行にする。改行と制御文字(-- の注を閉じる、Mermaid の行を足す)を空白にする
@@ -26,6 +27,8 @@ export const quoteText = (value) => `'${oneLine(value).replace(/'/g, "''")}'`;
 const POSTGRESQL = {
   id: 'postgresql',
   label: 'PostgreSQL',
+  note: 'この文は試作品では流していない',
+  ident: quoteIdent,
   // 型の対応(DB に寄らない語から)。型がなければ種類から決める(exportType。text は text、number は numeric、date は date、choice は text)
   columnType(type) {
     switch (type.name) {
@@ -65,10 +68,62 @@ const POSTGRESQL = {
     if (type.name === 'integer') return choices.every((choice) => /^-?\d{1,18}$/.test(choice)) ? choices.map((choice) => String(Number(choice))) : null;
     return choices.map(quoteText);
   },
-  comments: true,
+  // 項目の CHECK。PostgreSQL は名前を付けない(DB が付ける)
+  check: (column, kind, expression) => `CHECK (${expression})`,
+  // 輪になるつながりの外部キーは、表を作った後に ALTER TABLE で足す
+  forwardReferences: false,
+  comments: 'comment-on',
+  tableSuffix: '',
 };
 
-export const DIALECTS = { postgresql: POSTGRESQL };
+// SQLite の予約語のうち、引用符なしでは名前に使えないもの(SQLite の文法で、名前に戻らない語)。形 2 の予約語(RESERVED_NAMES)に
+// ないものだけを足す。形 2 の予約語を変えると英語の名前が付け直しになるので、SQLite の文でだけ二重引用符で囲む
+const SQLITE_KEYWORDS = new Set('add alter autoincrement commit escape glob indexed nothing raise regexp rollback set'.split(' '));
+const sqliteIdent = (name) => {
+  const text = String(name ?? '').replace(/\u0000/g, '');
+  return SQLITE_KEYWORDS.has(text) ? `"${text}"` : quoteIdent(text);
+};
+
+// SQLite の型は STRICT の表の 5 つ(INTEGER、REAL、TEXT、BLOB、ANY)だけ。足りない所は名前を付けた CHECK で補う。
+// CHECK の名前は「<英語の名前>_<種類>」。種類は choices(候補)、length(長さ)、boolean(はい / いいえ)。
+// 止まったとき SQLite はこの名前を返すので、data-check.js がどの項目のどの決まりかを読む
+export const SQLITE_CHECKS = ['choices', 'length', 'boolean'];
+export const sqliteCheckName = (column, kind) => `${column}_${kind}`;
+
+const SQLITE = {
+  id: 'sqlite',
+  label: 'SQLite',
+  note: 'Studio は、この文を node:sqlite のメモリの DB に流し、試作品の架空のデータを入れて制約を確かめる',
+  ident: sqliteIdent,
+  // 文は TEXT、整数と、はい / いいえは INTEGER、小数は REAL(桁は守られない)、日付と日時は TEXT(ISO 8601 の文)、json は TEXT
+  columnType(type) {
+    switch (type.name) {
+      case 'integer':
+      case 'boolean':
+        return 'INTEGER';
+      case 'decimal':
+        return 'REAL';
+      default:
+        return 'TEXT';
+    }
+  },
+  // 番号が整数なら INTEGER PRIMARY KEY(SQLite の行の番号になる。空なら DB が振る)
+  identity: () => '',
+  defaultValue: POSTGRESQL.defaultValue,
+  choiceList: POSTGRESQL.choiceList,
+  // 文の長さ(PostgreSQL の varchar(n))は SQLite の型では守られないので、CHECK で守る
+  lengthCheck: (column, type) => (type.name === 'string' && type.length ? `length(${column}) <= ${type.length}` : null),
+  // はい / いいえは 1 と 0 だけ
+  booleanCheck: (column, type) => (type.name === 'boolean' ? `${column} IN (0, 1)` : null),
+  check: (column, kind, expression, physical) => `CONSTRAINT ${sqliteIdent(sqliteCheckName(physical, kind))} CHECK (${expression})`,
+  // SQLite は、まだない表への REFERENCES も書ける(確かめるのは行を入れるとき)。ALTER TABLE で外部キーは足せない
+  forwardReferences: true,
+  comments: 'line',
+  // 型を守らせる(文を数の項目に入れると止まる)
+  tableSuffix: ' STRICT',
+};
+
+export const DIALECTS = { postgresql: POSTGRESQL, sqlite: SQLITE };
 
 const fieldOf = (entity, name) => entity.fields.find((field) => field.name === name);
 
@@ -114,12 +169,13 @@ export function exportDdl(option, { dialect = DEFAULT_DIALECT } = {}) {
   const external = entities.filter((entity) => entity.owner === 'external');
   const undecided = tables.reduce((sum, entity) => sum + entity.fields.filter((field) => field.kind !== 'key' && field.required === null).length, 0);
 
+  const ident = d.ident;
   const lines = [
     `-- 表を作る文(${d.label})。Studio がデータ設計の形 2 から決まった手順で作った。AI は使っていない`,
     `-- 案: ${oneLine(model.title) || '(題なし)'}`,
-    '-- 最初の 1 本だけ。後の変更(ALTER、データの移し)は開発の道具で書く。この文は試作品では流していない',
+    `-- 最初の 1 本だけ。後の変更(ALTER、データの移し)は開発の道具で書く。${d.note}`,
     ...(undecided > 0 ? [`-- 必ず入るかを決めていない項目(${undecided})は、NULL を許す形で書いた`] : []),
-    ...(external.length > 0 ? [`-- 外のシステムの表(${external.length})は作らない: ${external.map((entity) => quoteIdent(entity.physical)).join(', ')}`] : []),
+    ...(external.length > 0 ? [`-- 外のシステムの表(${external.length})は作らない: ${external.map((entity) => ident(entity.physical)).join(', ')}`] : []),
     '',
   ];
   const order = tableOrder(tables, targetOf);
@@ -127,13 +183,13 @@ export function exportDdl(option, { dialect = DEFAULT_DIALECT } = {}) {
   const deferred = [];
   const indexNames = new Set();
   for (const entity of order) {
-    const table = quoteIdent(entity.physical);
+    const table = ident(entity.physical);
     const columns = [];
     const constraints = [];
     const notes = [];
     for (const field of entity.fields) {
       const type = exportType(field);
-      const column = quoteIdent(field.physical);
+      const column = ident(field.physical);
       let line = `${column} ${d.columnType(type)}`;
       if (field.kind === 'key') line += `${d.identity(type)} PRIMARY KEY`;
       else {
@@ -144,36 +200,45 @@ export function exportDdl(option, { dialect = DEFAULT_DIALECT } = {}) {
       if (fallback) line += ` DEFAULT ${fallback}`;
       if (field.kind === 'choice' && Array.isArray(field.choices) && field.choices.length > 0) {
         const list = d.choiceList(field.choices, type);
-        if (list) line += ` CHECK (${column} IN (${list.join(', ')}))`;
+        if (list) line += ` ${d.check(column, 'choices', `${column} IN (${list.join(', ')})`, field.physical)}`;
       }
+      const length = d.lengthCheck?.(column, type);
+      if (length) line += ` ${d.check(column, 'length', length, field.physical)}`;
+      const boolean = d.booleanCheck?.(column, type);
+      if (boolean) line += ` ${d.check(column, 'boolean', boolean, field.physical)}`;
       const target = targetOf(field);
       if (target && target.owner === 'external') notes.push([field, `${oneLine(field.name)}。外のシステムの表「${oneLine(target.name)}」(${target.physical})を指す。外部キーにしていない`]);
       else if (target) {
         const key = target.fields.find((item) => item.kind === 'key');
-        const reference = `REFERENCES ${quoteIdent(target.physical)} (${quoteIdent(key?.physical ?? 'id')})`;
-        if (target === entity || created.has(target)) line += ` ${reference}`;
+        const reference = `REFERENCES ${ident(target.physical)} (${ident(key?.physical ?? 'id')})`;
+        if (d.forwardReferences || target === entity || created.has(target)) line += ` ${reference}`;
         else deferred.push(`ALTER TABLE ${table} ADD FOREIGN KEY (${column}) ${reference};`);
       }
       columns.push(line);
     }
     for (const set of entity.unique ?? []) {
       const names = set.map((name) => fieldOf(entity, name)?.physical).filter(Boolean);
-      if (names.length > 1) constraints.push(`UNIQUE (${names.map(quoteIdent).join(', ')})`);
+      if (names.length > 1) constraints.push(`UNIQUE (${names.map(ident).join(', ')})`);
     }
-    lines.push(`CREATE TABLE ${table} (`, [...columns, ...constraints].map((line) => `  ${line}`).join(',\n'), ');');
+    // SQLite には表と項目の注(COMMENT ON)がないので、-- の行に書く
+    if (d.comments === 'line') {
+      lines.push(`-- ${table}: ${oneLine(entity.about ? `${entity.name}。${entity.about}` : entity.name)}`);
+      for (const [field, note] of notes) lines.push(`-- ${table}.${ident(field.physical)}: ${note}`);
+    }
+    lines.push(`CREATE TABLE ${table} (`, [...columns, ...constraints].map((line) => `  ${line}`).join(',\n'), `)${d.tableSuffix};`);
     created.add(entity);
     // 主キーと重ならない組と同じ並びの索引は、DB が作るので出さない
     const covered = new Set([entity.fields.filter((field) => field.kind === 'key').map((field) => field.physical).join('\n'), ...(entity.unique ?? []).map((set) => set.map((name) => fieldOf(entity, name)?.physical).join('\n')), ...entity.fields.filter((field) => field.unique === true).map((field) => field.physical)]);
     for (const [n, set] of (entity.indexes ?? []).entries()) {
       const names = set.map((name) => fieldOf(entity, name)?.physical).filter(Boolean);
       if (names.length === 0 || covered.has(names.join('\n'))) continue;
-      lines.push(`CREATE INDEX ${quoteIdent(indexName(entity.physical, names, indexNames, n + 1))} ON ${table} (${names.map(quoteIdent).join(', ')});`);
+      lines.push(`CREATE INDEX ${ident(indexName(entity.physical, names, indexNames, n + 1))} ON ${table} (${names.map(ident).join(', ')});`);
     }
-    if (d.comments) {
+    if (d.comments === 'comment-on') {
       lines.push(`COMMENT ON TABLE ${table} IS ${quoteText(entity.about ? `${entity.name}。${entity.about}` : entity.name)};`);
       for (const field of entity.fields) {
         const note = notes.find(([item]) => item === field)?.[1] ?? field.name;
-        lines.push(`COMMENT ON COLUMN ${table}.${quoteIdent(field.physical)} IS ${quoteText(note)};`);
+        lines.push(`COMMENT ON COLUMN ${table}.${ident(field.physical)} IS ${quoteText(note)};`);
       }
     }
     lines.push('');

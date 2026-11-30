@@ -6,6 +6,7 @@ import { IntentError } from './intent.js';
 import { DEFAULT_COMPOSITION, DEFAULT_COMPOSITIONS, DEFAULT_EVALS, MANIFEST_FILE, readManifest } from './manifest.js';
 import { isValidProjectId, listProjects, projectPaths } from './projects.js';
 import { BusyError, NotFoundError } from './store.js';
+import { checkAppData } from './data-check.js';
 import { aiDataOptions, DATA_FILE, dataCoverage, dataRequestLines, designTableFile, fixedDataOptions, reshapeDataOption, sampleData, toDataModel } from './data-design.js';
 import { judgeRag, shelfFromDataDesign } from './data-shelf.js';
 
@@ -725,10 +726,13 @@ export class ProjectDesigns {
     const board = this.boardOf(id);
     const dataStep = stepViews.find((step) => step.id === 'data');
     // 案ごとに、AI が読むデータの棚の下書きと RAG の判定(task 421。data-shelf.js)。測っていないので推測
-    dataStep.options = dataStep.options.map((option) => {
+    // 選んだ案には、試作品の架空のデータを node:sqlite のメモリの DB で制約に通した結果を付ける(data-check.js、D4。審査の欄は D6)
+    const appDir = projectPaths(this.home, id).app;
+    dataStep.options = await Promise.all(dataStep.options.map(async (option) => {
       const shelf = shelfFromDataDesign(option, board);
-      return { ...option, coverage: dataCoverage(option, board), shelf, rag: judgeRag(shelf) };
-    });
+      const constraints = option.id === dataStep.chosen ? await checkAppData(appDir, option) : null;
+      return { ...option, coverage: dataCoverage(option, board), shelf, rag: judgeRag(shelf), constraints };
+    }));
     return {
       ...rest,
       steps: stepViews,

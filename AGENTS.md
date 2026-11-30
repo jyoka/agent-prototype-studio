@@ -23,7 +23,7 @@
 
 ## 書き方
 
-- コメント、画面とターミナルの文は日本語。名前(変数、関数)は英語。周りのコードに合わせる。Node.js 22 以上、ES modules
+- コメント、画面とターミナルの文は日本語。名前(変数、関数)は英語。周りのコードに合わせる。Node.js 22.13 以上(`node:sqlite` を旗なしで使うため)、ES modules
 - README と docs は日本語。結論を先に、1 文は短く(目安 40 字)、同じものには同じ語。em ダッシュと en ダッシュは使わない。
   詳しくは [CONTRIBUTING.md の「書き方」](CONTRIBUTING.md#書き方)
 - README の構成は決まっている([CONTRIBUTING.md の「README の構成」](CONTRIBUTING.md#readme-の構成))。
