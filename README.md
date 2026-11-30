@@ -93,7 +93,7 @@ flowchart LR
 
 ## はじめる
 
-要るもの: Node.js 22 以上(`node --version` で確かめる)。言葉で直すには、Claude Code 2.1.248 以上とログインが要ります([docs/claude-code.md](docs/claude-code.md))。なくても、試す、場面の回し、保存、本番開発へ渡すは使えます。
+要るもの: Node.js 22.13 以上(`node --version` で確かめる。データ設計の確かめに使う `node:sqlite` が、この版から旗なしで動く)。言葉で直すには、Claude Code 2.1.248 以上とログインが要ります([docs/claude-code.md](docs/claude-code.md))。なくても、試す、場面の回し、保存、本番開発へ渡すは使えます。
 
 ```sh
 npm install                # 初回だけ

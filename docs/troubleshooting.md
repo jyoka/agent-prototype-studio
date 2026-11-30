@@ -4,7 +4,7 @@
 
 | 出るもの | すること |
 |---|---|
-| ターミナルに「Node.js 22 以上が要ります」 | Node.js を入れ直す |
+| ターミナルに「Node.js 22.13 以上が要ります」 | Node.js を入れ直す |
 | ターミナルに「必要な部品が入っていません」 | `npm install` を実行してから `npm start`。パッケージから入れたときは、入れたフォルダーで `npm install` をし直してから `npx prototype-studio` |
 | 作る会話に「試作品を開いて確かめることはできませんでした。この PC には、試作品を開いて確かめるためのブラウザーが入っていません」と出る。依頼の「開発者向け: 操作の詳細」に「Playwright の Chromium が見つかりません」と出る(観察の結果は `unverified`) | Studio のフォルダーで `npm run install:chromium` を実行する(約 200 MB をダウンロードする)。パッケージから入れたときは、入れたフォルダーで `npx prototype-studio install-browser`([usage.md の「パッケージから入れる」](usage.md#パッケージから入れるclone-しない))。観察器は Playwright の Chromium だけを使い、利用者の Chrome や Edge は使わない。`npm install` で Playwright の版が変わったときも、入れ直す |
 | 作る会話に「試作品を開いて確かめるためのブラウザーを起動できませんでした」と出る。仕組みの引き出しに「Chromium を起動できませんでした」と出る | `npm run install:chromium` で入れ直す。続くときは、仕組みの引き出しの理由の括弧の中の文を確かめる |

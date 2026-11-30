@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { REVIEW_ITEMS, compositionFigure } from './architecture.js';
 import { COMMENTS_FILE, COMMENT_KINDS, COMMENT_STATUS_WORDS, FIX_RECORD_FORMAT, readFixRecords } from './comments.js';
+import { checkAppData } from './data-check.js';
 import { FIELD_KINDS, toDataModel } from './data-design.js';
 import { describeDesign, describePurpose, describeReview } from './handoff-decisions.js';
 import { IntentError } from './intent.js';
@@ -165,8 +166,10 @@ export function describeRequirements({ purpose, board, comments = [], records = 
 }
 
 // データ設計(.studio/design.json の steps.data。K2)。選んだ案の覚えておくもの、項目、つながり、誰が書くか。
-// 整理の板のデータの欄も並べ、案に載っているかを付ける(案がなくても、聞いたことが落ちないように)
-export async function describeDataDesign(paths, board) {
+// 整理の板のデータの欄も並べ、案に載っているかを付ける(案がなくても、聞いたことが落ちないように)。
+// 選んだ案があれば、試作品の架空のデータを node:sqlite のメモリの DB で制約に通した結果も付ける(constraints。data-check.js、D4)。
+// check が false なら確かめない(共有の場の写しなど、結果を使わない所)
+export async function describeDataDesign(paths, board, { check = true } = {}) {
   const record = await readJson(path.join(paths.studio, 'design.json'));
   const step = isObject(record?.steps?.data) ? record.steps.data : null;
   const found = step && typeof step.chosen === 'string' ? objects(step.options).find((o) => o.id === step.chosen) ?? null : null;
@@ -203,6 +206,7 @@ export async function describeDataDesign(paths, board) {
   const cited = new Set(entities.flatMap((entity) => entity.fields.flatMap((field) => field.sources)));
   const heard = (board?.items ?? []).filter((item) => item.column === 'data').map((item) => ({ id: item.id, text: item.text, onDesign: cited.has(item.id) }));
   const status = record?.status === 'skipped' ? 'skipped' : !option ? 'none' : step.stale === true ? 'stale' : 'chosen';
+  const constraints = check && (status === 'chosen' || status === 'stale') ? await checkAppData(paths.app, option) : null;
   return {
     status,
     title: str(option?.title) || null,
@@ -214,6 +218,7 @@ export async function describeDataDesign(paths, board) {
     entities,
     links: objects(option?.links).map((link) => ({ from: str(link.from), to: str(link.to), label: str(link.label), kind: link.kind === 'many-to-many' ? 'many-to-many' : 'one-to-many', ...(link.through ? { through: str(link.through) } : {}) })),
     heard,
+    constraints,
   };
 }
 
@@ -353,6 +358,17 @@ export function describeClosing({ purpose, design, review, board, comments, reco
   };
 }
 
+// 制約の確かめの結果(data-check.js)の、人の言葉(表と項目の名前、値、文)を伏せる
+function redactConstraints(constraints, r) {
+  if (!constraints) return constraints ?? null;
+  return {
+    ...constraints,
+    summary: r(constraints.summary),
+    sources: constraints.sources.map((source) => ({ ...source, reason: r(source.reason), tables: source.tables.map((table) => ({ ...table, name: r(table.name) })) })),
+    violations: constraints.violations.map((violation) => ({ ...violation, table: r(violation.table), fields: violation.fields.map(r), ...(violation.value !== undefined ? { value: r(violation.value) } : {}), message: r(violation.message) })),
+  };
+}
+
 // 引き継ぎに入れる前に、人が書いた文を伏せる(redact.js)。版の ID、記録の ID、日時は伏せない
 export function redactClosing(closing) {
   const r = (value) => (typeof value === 'string' ? redact(value) : value);
@@ -369,6 +385,7 @@ export function redactClosing(closing) {
       entities: closing.dataDesign.entities.map((entity) => ({ ...entity, name: r(entity.name), about: r(entity.about), writer: r(entity.writer), unique: (entity.unique ?? []).map((set) => set.map(r)), indexes: (entity.indexes ?? []).map((set) => set.map(r)), fields: entity.fields.map((field) => ({ ...field, name: r(field.name), kindLabel: r(field.kindLabel), examples: field.examples.map(r), ...(field.to ? { to: r(field.to) } : {}), ...(Array.isArray(field.choices) ? { choices: field.choices.map(r) } : {}) })) })),
       links: closing.dataDesign.links.map((link) => ({ ...link, from: r(link.from), to: r(link.to), label: r(link.label), ...(link.through ? { through: r(link.through) } : {}) })),
       heard: closing.dataDesign.heard.map((item) => ({ ...item, text: r(item.text) })),
+      constraints: redactConstraints(closing.dataDesign.constraints, r),
     },
     figure: { ...closing.figure, nodes: closing.figure.nodes.map((node) => ({ ...node, label: r(node.label) })) },
     composition: closing.composition,
@@ -436,13 +453,34 @@ function dataExportReadmeLines(dataDesign) {
     lines.push(
       '#### 表を作る文(DDL、PostgreSQL)',
       '',
-      `\`${dataDesign.ddl.file}\` と同じ文。Studio が選んだ案(形 2)から、決まった手順で作った。最初の 1 本だけで、試作品でも PostgreSQL でも流していない。${dataDesign.ddl.externalOmitted > 0 ? `外のシステムの表(${dataDesign.ddl.externalOmitted})は作らない。` : ''}型を決めていない項目は、種類から型を決めた(文は text、数は numeric、日付は date、選ぶものは text と CHECK)。`,
+      `\`${dataDesign.ddl.file}\` と同じ文。Studio が選んだ案(形 2)から、決まった手順で作った。最初の 1 本だけで、PostgreSQL では流していない。${['passed', 'failed'].includes(dataDesign.constraints?.status) ? '制約は、同じ形 2 から作った SQLite の文をメモリの DB に流して確かめた(下の「架空のデータの確かめ」)。' : ''}${dataDesign.ddl.externalOmitted > 0 ? `外のシステムの表(${dataDesign.ddl.externalOmitted})は作らない。` : ''}型を決めていない項目は、種類から型を決めた(文は text、数は numeric、日付は date、選ぶものは text と CHECK)。`,
       '',
       ...fenced(dataDesign.ddl.text, 'sql'),
       '',
     );
   }
   if (dataDesign.er) lines.push('#### ER 図(Mermaid)', '', `\`${dataDesign.er.file}\` と同じ文。GitHub などでは図になる。`, '', ...fenced(dataDesign.er.text, 'mermaid'), '');
+  lines.push(...constraintReadmeLines(dataDesign.constraints));
+  return lines;
+}
+
+// 架空のデータの確かめ(data-check.js、D4)。止まった所は README には 20 まで出し、全部は handoff.json の dataDesign.constraints に置く
+const README_VIOLATIONS = 20;
+function constraintReadmeLines(constraints) {
+  if (!constraints) return [];
+  const where = constraints.sources.map((source) => `${source.label}${source.files.length > 0 ? `(${source.files.map((file) => `\`${file}\``).join('、')})` : ''}`).join('、');
+  const lines = [
+    '#### 架空のデータの確かめ(SQLite)',
+    '',
+    `${oneLine(constraints.summary)}。Studio が形 2 から SQLite の表を作る文を作り、${constraints.engine} のメモリの DB に流して、${where}を入れた${constraints.sqliteVersion ? `(SQLite ${constraints.sqliteVersion})` : ''}。PostgreSQL そのものでは確かめていない。結果は \`handoff.json\` の \`dataDesign.constraints\`。`,
+    '',
+  ];
+  if (constraints.violations.length > 0) {
+    lines.push('| 表 | 行 | 制約 | 中身 |', '|---|---|---|---|');
+    for (const violation of constraints.violations.slice(0, README_VIOLATIONS)) lines.push(`| ${cell(violation.table)} | ${violation.row ?? '-'} | ${cell(violation.label)} | ${cell(violation.message)} |`);
+    const rest = constraints.violations.length - README_VIOLATIONS + (constraints.more ?? 0);
+    lines.push('', ...(rest > 0 ? [`ほかに ${rest} か所。`, ''] : []));
+  }
   return lines;
 }
 
@@ -566,7 +604,7 @@ export class ProjectClosings {
     const comments = await readComments(paths);
     const requirements = describeRequirements({ purpose, board, comments, records: await readFixRecords(path.join(paths.studio, FIX_RECORDS_DIR)) });
     const openItems = describeOpenItems({ board, purpose, design, review: await describeReview({ paths, appDir: paths.app }), comments, owners: await readOwners(paths) });
-    const data = await describeDataDesign(paths, board);
+    const data = await describeDataDesign(paths, board, { check: false });
     return {
       requirements: {
         status: requirements.status,

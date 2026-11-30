@@ -2,7 +2,9 @@
 // Prototype Studio の起動。失敗したときは、利用者が次に何をすればよいかを出す。
 import { spawn } from 'node:child_process';
 
-const MIN_NODE_MAJOR = 22;
+// 要る Node.js の版。node:sqlite を旗なしで使える版(22 の系統は 22.13、23 の系統は 23.4 から)。データ設計の制約の確かめで使う
+const MIN_NODE = { major: 22, minor: 13 };
+const MIN_NODE_23_MINOR = 4;
 // npm のパッケージとして入れたもの(node_modules の中)か、clone したフォルダーか。案内の命令を変える
 const INSTALLED = new URL('.', import.meta.url).pathname.split('/').includes('node_modules');
 const START_COMMAND = INSTALLED ? 'npx prototype-studio' : 'npm start';
@@ -14,10 +16,11 @@ function fail(lines) {
   process.exit(1);
 }
 
-const nodeMajor = Number(process.versions.node.split('.')[0]);
-if (nodeMajor < MIN_NODE_MAJOR) {
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const nodeFits = nodeMajor === MIN_NODE.major ? nodeMinor >= MIN_NODE.minor : nodeMajor === 23 ? nodeMinor >= MIN_NODE_23_MINOR : nodeMajor > MIN_NODE.major;
+if (!nodeFits) {
   fail([
-    `Prototype Studio を起動できません: Node.js ${MIN_NODE_MAJOR} 以上が要ります(今は ${process.versions.node})。`,
+    `Prototype Studio を起動できません: Node.js ${MIN_NODE.major}.${MIN_NODE.minor} 以上(23 の系統なら 23.${MIN_NODE_23_MINOR} 以上)が要ります(今は ${process.versions.node})。`,
     `https://nodejs.org/ から LTS 版を入れてから、もう一度 ${START_COMMAND} を実行してください。`,
   ]);
 }

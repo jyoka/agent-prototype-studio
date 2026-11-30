@@ -31,6 +31,51 @@ test('決まった形 2 から、見本と同じ DDL と Mermaid の文になる
   assert.equal(exportDdl(toDataModel(model)), ddl);
 });
 
+test('決まった形 2 から、見本と同じ SQLite の DDL になる。node:sqlite のメモリの DB で流れる(カード D4)', async () => {
+  const model = JSON.parse(await readFixture('model.json'));
+  const ddl = exportDdl(model, { dialect: 'sqlite' });
+  await golden('expected.sqlite.sql', ddl);
+  assert.equal(exportDdl(structuredClone(model), { dialect: 'sqlite' }), ddl);
+  // PostgreSQL の文は変わらない(方言を足しても、既定は PostgreSQL)
+  assert.equal(exportDdl(model), await readFixture('expected.postgresql.sql'));
+  // STRICT の表、名前を付けた CHECK、外の表は作らない、輪がなくても ALTER は出さない
+  assert.match(ddl, /^\) STRICT;$/m);
+  assert.match(ddl, /status TEXT NOT NULL CONSTRAINT status_choices CHECK \(status IN \('受付', '取り消し', '先生''s 確認'\)\)/);
+  assert.match(ddl, /ticket_code TEXT NOT NULL UNIQUE CONSTRAINT ticket_code_length CHECK \(length\(ticket_code\) <= 12\)/);
+  assert.doesNotMatch(ddl, /CREATE TABLE members\b|COMMENT ON|ALTER TABLE|GENERATED/);
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(ddl);
+    const names = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all().map((row) => row.name);
+    assert.deepEqual(names, ['courses', 'enrollments', 'learners', 'table_5']);
+  } finally {
+    db.close();
+  }
+});
+
+test('SQLite の DDL: 輪になるつながりも表の中に書く。SQLite だけの予約語は二重引用符で囲む。はい / いいえは 0 と 1', async () => {
+  const option = shapeDataOption({ title: '架空', entities: [
+    { name: '店', physical: 'shops', fields: [{ name: '置き場', kind: 'text', physical: 'set' }, { name: '開いている', kind: 'choice', physical: 'open_now', type: 'boolean', choices: ['はい', 'いいえ'] }] },
+    { name: '係', physical: 'staff', fields: [{ name: '足す', kind: 'text', physical: 'add' }] },
+  ], links: [{ from: '店', to: '係', label: '働く' }, { from: '係', to: '店', label: '任される' }] }, []);
+  const ddl = exportDdl(option, { dialect: 'sqlite' });
+  assert.match(ddl, /^ {2}staff_id INTEGER REFERENCES staff \(id\),?$/m);
+  assert.doesNotMatch(ddl, /ALTER TABLE/);
+  assert.match(ddl, /^ {2}"set" TEXT,?$/m);
+  assert.match(ddl, /^ {2}"add" TEXT,?$/m);
+  assert.match(ddl, /open_now INTEGER CONSTRAINT open_now_boolean CHECK \(open_now IN \(0, 1\)\)/);
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(ddl);
+  } finally {
+    db.close();
+  }
+  // PostgreSQL では予約語でないので、囲まない
+  assert.match(exportDdl(option), /^ {2}set text,?$/m);
+});
+
 test('外の表は DDL に出さず、外の表へのつながりは外部キーにしない。ER 図には「(外)」を付けて出す', async () => {
   const model = JSON.parse(await readFixture('model.json'));
   const ddl = exportDdl(model);

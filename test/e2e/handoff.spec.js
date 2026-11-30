@@ -339,6 +339,8 @@ test('目的の文書、設計の決定と理由、質の見直し、AI 構成�
     expect(readme).toContain(`#### 表を作る文(DDL、PostgreSQL)`);
     expect(readme).toContain(`\`\`\`sql\n${sql}\`\`\``);
     expect(readme).toContain(`\`\`\`mermaid\n${er}\`\`\``);
+    // 8. 架空のデータを SQLite のメモリの DB で制約に通した結果(data-platform.md の D4)
+    expect(readme).toMatch(/#### 架空のデータの確かめ\(SQLite\)\n\n架空のデータが制約を通った\(SQLite で、表 \d+、行 \d+\)。/);
 
     const manifest = JSON.parse(await fs.readFile(path.join(other, 'handoff.json'), 'utf8'));
     expect(manifest.formatVersion).toBe(4);
@@ -346,6 +348,8 @@ test('目的の文書、設計の決定と理由、質の見直し、AI 構成�
     expect(manifest.review.record.evidence.status).toBe('mock');
     expect(manifest.dataDesign.ddl).toMatchObject({ dialect: 'postgresql', file: 'database/schema.postgresql.sql', text: sql });
     expect(manifest.dataDesign.er).toMatchObject({ format: 'mermaid', file: 'database/er.mmd', text: er });
+    expect(manifest.dataDesign.constraints).toMatchObject({ status: 'passed', label: '架空のデータが制約を通った', engine: 'node:sqlite', dialect: 'sqlite', violations: [] });
+    expect(manifest.dataDesign.constraints.sources[0].files).toContain('app/data/design-data.json');
   } finally {
     await fs.rm(other, { recursive: true, force: true });
   }
